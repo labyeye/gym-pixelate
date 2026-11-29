@@ -121,9 +121,12 @@ export default function PayPage() {
                 className="nb-btn w-full bg-[#024BAB] text-white py-3 font-black uppercase flex items-center justify-center gap-2 disabled:opacity-60"
               >
                 {paying && <Loader2 className="w-4 h-4 animate-spin" />}
-                Pay {inr(d.amount, 2)} online
+                Pay {inr(d.pay?.total ?? d.amount, 2)} online
               </button>
               <p className="text-[11px] font-bold text-black/40 text-center">
+                {d.pay?.fee > 0
+                  ? `Fee ${inr(d.amount, 2)} + convenience fee ${inr(d.pay.fee, 2)}. `
+                  : ""}
                 UPI · cards · netbanking. Marked paid instantly.
               </p>
               {err && (

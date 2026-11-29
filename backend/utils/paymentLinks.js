@@ -196,6 +196,7 @@ async function details(token) {
     (await require("./feeCollect").onlineReady(link.tenantId));
   return {
     online,
+    ...(online && { pay: require("./feeCollect").withFee(amount) }),
     upiId: upi?.vpa || null,
     upiUri:
       upi && status === "pending" && amount >= 1

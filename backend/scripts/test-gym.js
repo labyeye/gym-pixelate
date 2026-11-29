@@ -1652,10 +1652,14 @@ const ok = async (fn, user, req) => {
         { orderId: o.receipt, paymentSessionId: "sess", mode: "sandbox" }
       );
       const o = await fee.startLinkPayment(link);
+      // member pays fee + convenience fee (1% of the total); the gym's share is exactly the fee
+      const total = Math.round((inv.totalAmount / 0.99) * 100) / 100;
       assert.deepStrictEqual(sentOrder.splits, [
-        { vendor_id: `gym_${A.tid}`, percentage: 99 },
+        { vendor_id: `gym_${A.tid}`, amount: inv.totalAmount },
       ]);
-      assert.strictEqual(sentOrder.amount, inv.totalAmount);
+      assert.strictEqual(sentOrder.amount, total);
+      assert.strictEqual(o.fee, Math.round((total - inv.totalAmount) * 100) / 100);
+      assert.strictEqual((await L.details(link.token)).pay.total, total);
       assert.ok(sentOrder.notifyUrl.endsWith("/api/webhooks/cashfree-fees"));
 
       cf.verifyOrder = async () => ({ paid: false });
@@ -1667,7 +1671,7 @@ const ok = async (fn, user, req) => {
       cf.verifyOrder = async () => ({
         paid: true,
         paymentId: "cfp_1",
-        amount: inv.totalAmount,
+        amount: total, // what the member actually paid
       });
       assert.strictEqual((await fee.settleOrder(o.orderId)).status, "paid");
       await fee.settleOrder(o.orderId); // webhook after the browser verify

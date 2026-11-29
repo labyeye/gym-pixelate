@@ -29,6 +29,7 @@ const paymentLinkSchema = new mongoose.Schema(
     paidAt: { type: Date },
     // Cashfree order for the online attempt in progress (utils/feeCollect.js).
     orderId: { type: String },
+    orderBase: { type: Number }, // fee part of that order (the rest is the member's convenience fee)
     // WhatsApp delivery bookkeeping. lastSentMonth ("YYYY-MM", IST) makes the monthly send idempotent.
     sentAt: { type: Date },
     lastSentMonth: { type: String },
