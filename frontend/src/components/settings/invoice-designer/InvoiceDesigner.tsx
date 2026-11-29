@@ -8,6 +8,7 @@ import {
   FileText,
   GripVertical,
   ImagePlus,
+  LayoutTemplate,
   Loader2,
   Redo2,
   RotateCcw,
@@ -20,9 +21,9 @@ import { InvoicePDFDocument } from "@/components/pdf/InvoicePDFDocument";
 import { resolveLogo, settingsToCompany } from "@/lib/invoicePdf";
 import {
   BLOCK_LABELS,
-  PAGE_H,
-  PAGE_W,
-  PRESETS,
+  pageDims,
+  PAGE_SIZES,
+  type PageKey,
   MONEY_BLOCKS,
   TEMPLATE_FIELD,
   defaultTemplate,
@@ -46,6 +47,7 @@ import { useNotify } from "@/components/ui/Notification";
 import { cn } from "@/lib/utils";
 import { DesignerCanvas, type Selection } from "./DesignerCanvas";
 import { Inspector } from "./Inspector";
+import { TemplateGallery } from "./TemplateGallery";
 import { fileToDataUrl } from "./imageUtil";
 
 const day = 86_400_000;
@@ -310,7 +312,7 @@ export default function InvoiceDesigner({
       addFloat("image", {
         src,
         w,
-        h: Math.min(60, (((w / 100) * PAGE_W) / ratio / PAGE_H) * 100),
+        h: Math.min(60, (((w / 100) * pageDims(tpl.theme).w) / ratio / pageDims(tpl.theme).h) * 100),
         x: 60,
         y: 3,
       });
@@ -323,11 +325,11 @@ export default function InvoiceDesigner({
     }
   };
 
-  const applyPreset = (key: string) => {
-    if (!PRESETS[key]) return;
-    set(localize(PRESETS[key].build(), kind, settings?.quotationFooter));
-    setSel(null);
-  };
+  const [gallery, setGallery] = useState(false);
+  const prepare = React.useCallback(
+    (t: InvoiceTemplate) => localize(t, kind, settings?.quotationFooter),
+    [kind, settings?.quotationFooter],
+  );
 
   // ---- save / preview ----
   const save = async () => {
@@ -454,6 +456,21 @@ export default function InvoiceDesigner({
 
   return (
     <div className="flex flex-col h-[calc(100vh-8rem)] min-h-[600px]">
+      {gallery && (
+        <TemplateGallery
+          current={tpl.theme.page || "A4"}
+          company={company}
+          logo={logo}
+          sample={sample}
+          prepare={prepare}
+          onPick={(t) => {
+            set(t);
+            setSel(null);
+            setGallery(false);
+          }}
+          onClose={() => setGallery(false)}
+        />
+      )}
       {/* toolbar */}
       <div className="flex flex-wrap items-center gap-2 px-4 sm:px-6 py-2 border-b-2 border-black bg-white">
         <button
@@ -472,14 +489,17 @@ export default function InvoiceDesigner({
         >
           <Redo2 className="w-3.5 h-3.5" /> Redo
         </button>
+        <button className={btn} onClick={() => setGallery(true)} title="Ready-made designs in every paper size">
+          <LayoutTemplate className="w-3.5 h-3.5" /> Templates
+        </button>
         <select
-          value=""
-          onChange={(e) => applyPreset(e.target.value)}
+          value={tpl.theme.page || "A4"}
+          onChange={(e) => setTheme({ page: e.target.value as PageKey }, "t-page")}
           className="border-2 border-black px-2 py-1.5 text-xs font-bold bg-white"
-          aria-label="Start from a preset"
+          aria-label="Paper size"
+          title="Paper size (layout stays; use Templates for a layout made for that size)"
         >
-          <option value="">Start from preset…</option>
-          {Object.entries(PRESETS).map(([k, p]) => (
+          {Object.entries(PAGE_SIZES).map(([k, p]) => (
             <option key={k} value={k}>
               {p.label}
             </option>

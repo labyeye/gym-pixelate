@@ -139,7 +139,9 @@ function sanitizeInvoiceTemplate(raw) {
     borders: ["full", "lines", "none"].includes(th.borders)
       ? th.borders
       : "full",
-    margin: isNum(th.margin) ? clamp(th.margin, 8, 60) : 22,
+    margin: isNum(th.margin) ? clamp(th.margin, 4, 60) : 22,
+    // paper size, keys match PAGE_SIZES in frontend/src/lib/invoiceTemplate.ts
+    page: ["A4", "A4L", "A5", "A5L", "Letter", "Legal", "T80", "T58"].includes(th.page) ? th.page : "A4",
   };
 
   const blocks = raw.blocks

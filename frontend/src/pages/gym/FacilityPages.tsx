@@ -33,6 +33,7 @@ import {
 import { todayStr } from "@/components/gym/kit";
 import { MemberPicker } from "@/components/gym/pickers";
 import { gym } from "@/services/gymApi";
+import { useAuth } from "@/contexts/AuthContext";
 import { useNotify } from "@/components/ui/Notification";
 
 /* ------------------------------------------------------------------ lockers */
@@ -470,6 +471,11 @@ export function EquipmentPage() {
   const [svc, setSvc] = useState<any | null>(null);
   const [note, setNote] = useState("");
   const [cost, setCost] = useState("");
+  const { data: vendorRes } = useQuery({
+    queryKey: ["vendors", "names"],
+    queryFn: () => gym.vendors.list({ limit: 500 }),
+  });
+  const vendorNames: string[] = (vendorRes?.data || []).map((v: any) => v.name);
   const due = (r: any) =>
     r.nextServiceOn &&
     new Date(r.nextServiceOn).getTime() - Date.now() < 7 * 86400000 &&
@@ -550,7 +556,13 @@ export function EquipmentPage() {
       fields={[
         { key: "photo", label: "Photo", type: "photo" },
         { key: "name", label: "Name", required: true },
-        { key: "vendor", label: "Vendor (bought from)" },
+        {
+          key: "vendor",
+          label: "Vendor (bought from)",
+          type: "combo",
+          options: vendorNames,
+          hint: "Pick a saved vendor or type a new name, it gets added to Vendors",
+        },
         {
           key: "category",
           label: "Category",
@@ -651,6 +663,117 @@ export function EquipmentPage() {
           </div>
         </Modal>
       }
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ vendors */
+const VENDOR_CATS = ["equipment", "supplements", "cleaning", "repair_service", "merchandise", "other"];
+
+export function VendorsPage() {
+  // what was bought from each vendor, matched on the name stored on equipment
+  const { data: eqRes } = useQuery({
+    queryKey: ["equipment", "by-vendor"],
+    queryFn: () => gym.equipment.list({ limit: 2000 }),
+  });
+  const byVendor = new Map<string, { n: number; spent: number }>();
+  for (const e of eqRes?.data || []) {
+    const k = (e.vendor || "").trim().toLowerCase();
+    if (!k) continue;
+    const s = byVendor.get(k) || { n: 0, spent: 0 };
+    s.n += 1;
+    s.spent += e.purchaseCost || 0;
+    byVendor.set(k, s);
+  }
+  const stat = (r: any) => byVendor.get((r.name || "").trim().toLowerCase());
+  const { user } = useAuth();
+  // bank details are also stripped by the backend for other roles
+  const money = ["gym_owner", "branch_manager", "accountant"].includes(user?.role || "");
+  return (
+    <ResourcePage<any>
+      title="Vendors"
+      noun="vendor"
+      permission="Equipment"
+      api={gym.vendors}
+      queryKey="vendors"
+      filters={[
+        { key: "category", label: "categories", options: VENDOR_CATS },
+        { key: "isActive", label: "vendors", options: ["true", "false"] },
+      ]}
+      columns={[
+        {
+          label: "Vendor",
+          render: (r) => (
+            <Thumb photo={r.photo} name={r.name} sub={r.contactPerson || ""} />
+          ),
+        },
+        {
+          label: "Category",
+          render: (r) => (
+            <span className="text-xs font-bold">{titleCase(r.category || "")}</span>
+          ),
+        },
+        {
+          label: "Phone",
+          render: (r) => (
+            <div className="text-xs">
+              <p>{r.phone || "—"}</p>
+              {r.whatsapp && <p className="text-black/50">WA {r.whatsapp}</p>}
+            </div>
+          ),
+        },
+        {
+          label: "Service contact",
+          render: (r) =>
+            r.serviceContactName || r.serviceContactPhone
+              ? [r.serviceContactName, r.serviceContactPhone].filter(Boolean).join(" · ")
+              : "—",
+        },
+        { label: "City", render: (r) => r.city || "—" },
+        { label: "Rating", render: (r) => (r.rating ? "★".repeat(r.rating) : "—") },
+        {
+          label: "Status",
+          render: (r) => <Pill value={r.isActive === false ? "inactive" : "active"} />,
+        },
+        {
+          label: "Equipment bought",
+          render: (r) => (
+            <span className="font-bold">{stat(r)?.n || 0}</span>
+          ),
+        },
+        {
+          label: "Total spent",
+          render: (r) => (
+            <span className="font-bold">{inr(stat(r)?.spent || 0)}</span>
+          ),
+        },
+      ]}
+      fields={[
+        { key: "photo", label: "Photo", type: "photo" },
+        { key: "name", label: "Vendor / company name", required: true },
+        { key: "contactPerson", label: "Contact person" },
+        { key: "phone", label: "Phone", type: "tel" },
+        { key: "email", label: "Email", type: "email" },
+        { key: "whatsapp", label: "WhatsApp number", type: "tel" },
+        { key: "category", label: "Supplies", type: "select", options: VENDOR_CATS, default: "equipment" },
+        { key: "gstin", label: "GSTIN" },
+        { key: "serviceContactName", label: "Service / repair contact" },
+        { key: "serviceContactPhone", label: "Service contact phone", type: "tel" },
+        { key: "address", label: "Address", type: "textarea", span: 2 },
+        { key: "city", label: "City" },
+        { key: "pincode", label: "Pincode" },
+        { key: "rating", label: "Rating", type: "select", options: ["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: "★".repeat(+n) })) },
+        { key: "isActive", label: "Active vendor", type: "checkbox", default: true },
+        ...(money
+          ? ([
+              { key: "bankAccountName", label: "Bank account name" },
+              { key: "bankAccountNo", label: "Bank account number" },
+              { key: "bankIfsc", label: "IFSC" },
+              { key: "upiId", label: "UPI ID" },
+            ] as const)
+          : []),
+        { key: "notes", label: "Notes", type: "textarea", span: 2 },
+      ]}
     />
   );
 }

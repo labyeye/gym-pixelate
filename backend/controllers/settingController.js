@@ -58,7 +58,7 @@ const safe = (doc) => {
 const sanitizeReceiptDesign = (d) => {
   const str = (v, n) => String(v ?? "").slice(0, n);
   return {
-    style: ["cheque", "designed"].includes(d?.style) ? d.style : "standard",
+    style: ["cheque", "designed", "slip"].includes(d?.style) ? d.style : "standard",
     accent: /^#[0-9a-f]{6}$/i.test(d?.accent) ? d.accent : "#024BAB",
     signatory: str(d?.signatory, 60),
     note: str(d?.note, 200),
@@ -93,12 +93,14 @@ const updateSettings = asyncHandler(async (req, res) => {
   const tenantFilter = { tenantId: req.user.tenantId || null };
   if (req.body && "modules" in req.body)
     req.body.modules = sanitizeModules(req.body.modules);
-  if (req.body && req.body.idCardTemplate != null) {
-    try {
-      req.body.idCardTemplate = sanitizeIdCardTemplate(req.body.idCardTemplate);
-    } catch (err) {
-      res.status(400);
-      throw err;
+  for (const k of ["idCardTemplate", "trainerIdCardTemplate"]) {
+    if (req.body && req.body[k] != null) {
+      try {
+        req.body[k] = sanitizeIdCardTemplate(req.body[k]);
+      } catch (err) {
+        res.status(400);
+        throw err;
+      }
     }
   }
   if (req.body && req.body.receiptDesign != null)

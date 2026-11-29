@@ -63,6 +63,13 @@ export default function MemberPortal() {
   const [log, setLog] = useState<any>(null);
 
   const ov = useQuery({ queryKey: ["p-ov"], queryFn: () => get("/overview") });
+  // classes / workout & diet tabs only when the gym switched those modules on
+  const mods = ov.data?.data?.modules;
+  const tabs = TABS.filter(
+    (t) =>
+      (t.id !== "classes" || mods?.classes) &&
+      (t.id !== "plans" || mods?.workoutDiet),
+  );
   const inv = useQuery({
     queryKey: ["p-inv"],
     queryFn: () => get("/invoices"),
@@ -773,8 +780,8 @@ export default function MemberPortal() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white grid grid-cols-5">
-        {TABS.map((t) => (
+      <nav className="fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        {tabs.map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}

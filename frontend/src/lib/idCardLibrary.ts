@@ -52,8 +52,8 @@ const base = (
 function backPortrait(p: Palette): IdSide {
   return side("#ffffff", [
     sh({ x: 0, y: 0, w: 100, h: 9, fill: p.primary }),
-    t("EMPLOYEE ID CARD", { x: 0, y: 0, w: 100, h: 9, size: 6.5, bold: true, color: "#ffffff", align: "center", spacing: 0.15 }),
-    t("This card is the property of the company and must be carried at all times. If found, please return to:", {
+    t("MEMBER ID CARD", { x: 0, y: 0, w: 100, h: 9, size: 6.5, bold: true, color: "#ffffff", align: "center", spacing: 0.15 }),
+    t("This card is the property of the gym and must be carried at every visit. If found, please return to:", {
       x: 8, y: 13, w: 84, h: 13, size: 6.8, color: "#334155",
     }),
     f("companyName", { x: 8, y: 28, w: 84, h: 5, size: 7.5, bold: true, color: INK }),
@@ -73,8 +73,8 @@ function backPortrait(p: Palette): IdSide {
 function backLandscape(p: Palette): IdSide {
   return side("#ffffff", [
     sh({ x: 0, y: 0, w: 100, h: 14, fill: p.primary }),
-    t("EMPLOYEE ID CARD", { x: 0, y: 0, w: 100, h: 14, size: 8, bold: true, color: "#ffffff", align: "center", spacing: 0.12 }),
-    t("This card is the property of the company and must be carried at all times. If found, please return to:", {
+    t("MEMBER ID CARD", { x: 0, y: 0, w: 100, h: 14, size: 8, bold: true, color: "#ffffff", align: "center", spacing: 0.12 }),
+    t("This card is the property of the gym and must be carried at every visit. If found, please return to:", {
       x: 6, y: 19, w: 88, h: 24, size: 7, color: "#334155",
     }),
     f("companyName", { x: 6, y: 44, w: 88, h: 9, size: 8, bold: true, color: INK }),
@@ -92,8 +92,8 @@ function backLandscape(p: Palette): IdSide {
 /** Slot hole, centred logo and name, framed photo, three detail rows, stripe and an ID band. */
 function professional(p: Palette): IdCardTemplate {
   const row = (label: string, field: FieldKey, y: number): IdEl[] => [
-    t(label, { x: 17.5, y, w: 17, h: 4.2, size: 7.5, color: "#64748b" }),
-    f(field, { x: 34.8, y, w: 63, h: 4.2, size: 7.5, color: INK }),
+    t(label, { x: 6, y, w: 30, h: 4.2, size: 7, color: "#64748b" }),
+    f(field, { x: 37, y, w: 60, h: 4.2, size: 7, color: INK }),
   ];
   return base(
     "cr80-portrait",
@@ -107,12 +107,12 @@ function professional(p: Palette): IdCardTemplate {
       makeEl("photo", { x: 31.3, y: 26.9, w: 37.4, h: 28.4, shape: "rounded", radius: 3 }),
       f("fullName", { x: 4, y: 59.2, w: 92, h: 5.6, size: 12.5, bold: true, color: INK, align: "center", upper: true, spacing: 0.05 }),
       f("designation", { x: 4, y: 64.8, w: 92, h: 5, size: 8.5, color: MUTED, align: "center", upper: true, spacing: 0.04 }),
-      ...row("Valid till", "department", 71.6),
+      ...row("Member until", "department", 71.6),
       ...row("Phone", "phone", 76.3),
       ...row("Email", "email", 80.9),
       sh({ x: 0, y: 89, w: 100, h: 1, fill: p.accent }),
       sh({ x: 0, y: 90, w: 100, h: 10, fill: p.primary }),
-      f("employeeId", { x: 0, y: 90, w: 100, h: 10, size: 11.5, bold: true, color: "#ffffff", align: "center", spacing: 0.18 }),
+      f("employeeId", { x: 0, y: 90, w: 100, h: 10, size: 8.5, bold: true, color: "#ffffff", align: "center", spacing: 0.06, prefix: "MEMBERSHIP ID: " }),
     ]),
     backPortrait(p),
     54,
@@ -131,8 +131,8 @@ function classic(p: Palette): IdCardTemplate {
       makeEl("photo", { x: 5, y: 30, w: 24, h: 57, shape: "rounded", radius: 8 }),
       f("fullName", { x: 33, y: 30, w: 64, h: 13, size: 11, bold: true, color: INK }),
       f("designation", { x: 33, y: 43, w: 64, h: 8, size: 7.5, color: MUTED }),
-      f("department", { x: 33, y: 50, w: 64, h: 8, size: 7, color: MUTED, prefix: "Valid till: " }),
-      f("employeeId", { x: 33, y: 59, w: 44, h: 8, size: 7.5, bold: true, color: p.primary, prefix: "ID: " }),
+      f("department", { x: 33, y: 50, w: 64, h: 8, size: 7, color: MUTED, prefix: "Member until: " }),
+      f("employeeId", { x: 33, y: 59, w: 46, h: 8, size: 6.8, bold: true, color: p.primary, prefix: "Membership ID: " }),
       f("phone", { x: 33, y: 67, w: 44, h: 8, size: 7, color: "#334155", prefix: "Ph: " }),
       f("bloodGroup", { x: 33, y: 75, w: 44, h: 8, size: 7, color: "#334155", prefix: "Blood: " }),
       makeEl("qr", { x: 79, y: 62, w: 18, h: 29 }),
@@ -152,9 +152,9 @@ function modern(p: Palette): IdCardTemplate {
       makeEl("logo", { x: 7, y: 64, w: 22, h: 20 }),
       f("fullName", { x: 40, y: 12, w: 56, h: 15, size: 12, bold: true, color: INK }),
       f("designation", { x: 40, y: 28, w: 56, h: 9, size: 8, bold: true, color: p.primary }),
-      f("department", { x: 40, y: 38, w: 56, h: 8, size: 7, color: "#64748b" }),
+      f("department", { x: 40, y: 38, w: 56, h: 8, size: 7, color: "#64748b", prefix: "Member until: " }),
       sh({ x: 40, y: 48, w: 14, h: 1.2, fill: p.accent }),
-      f("employeeId", { x: 40, y: 52, w: 38, h: 8, size: 8, bold: true, color: INK, prefix: "ID  " }),
+      f("employeeId", { x: 40, y: 52, w: 40, h: 8, size: 6.8, bold: true, color: INK, prefix: "Membership ID: " }),
       f("phone", { x: 40, y: 62, w: 38, h: 8, size: 7, color: "#334155", prefix: "Ph  " }),
       f("bloodGroup", { x: 40, y: 72, w: 38, h: 8, size: 7, color: "#334155", prefix: "Blood  " }),
       makeEl("qr", { x: 80, y: 58, w: 16, h: 25 }),
@@ -175,8 +175,8 @@ function banded(p: Palette): IdCardTemplate {
       makeEl("photo", { x: 25, y: 25, w: 50, h: 31.5, shape: "circle", borderColor: p.soft, borderWidth: 0.8 }),
       f("fullName", { x: 4, y: 58.5, w: 92, h: 7, size: 11, bold: true, color: INK, align: "center" }),
       f("designation", { x: 4, y: 65.5, w: 92, h: 5, size: 8, bold: true, color: p.primary, align: "center" }),
-      f("department", { x: 4, y: 70.5, w: 92, h: 4.5, size: 7, color: "#64748b", align: "center" }),
-      f("employeeId", { x: 4, y: 75, w: 92, h: 4.5, size: 8, bold: true, color: INK, align: "center", prefix: "ID: " }),
+      f("department", { x: 4, y: 70.5, w: 92, h: 4.5, size: 7, color: "#64748b", align: "center", prefix: "Member until: " }),
+      f("employeeId", { x: 4, y: 75, w: 92, h: 4.5, size: 8, bold: true, color: INK, align: "center", prefix: "Membership ID: " }),
       makeEl("qr", { x: 38.9, y: 80.5, w: 22.2, h: 14 }),
       sh({ x: 0, y: 98, w: 100, h: 2, fill: p.accent }),
     ]),
@@ -199,8 +199,8 @@ function minimal(p: Palette): IdCardTemplate {
       f("designation", { x: 4, y: 70.5, w: 92, h: 4.5, size: 8, bold: true, color: p.primary, align: "center", upper: true, spacing: 0.08 }),
       sh({ x: 35, y: 76, w: 30, h: 0.3, fill: "#cbd5e1" }),
       f("phone", { x: 4, y: 77.5, w: 92, h: 4, size: 7, color: MUTED, align: "center" }),
-      f("email", { x: 4, y: 81.5, w: 92, h: 4, size: 6.5, color: MUTED, align: "center" }),
-      f("employeeId", { x: 4, y: 88, w: 92, h: 6, size: 9, bold: true, color: p.primary, align: "center", spacing: 0.2 }),
+      f("department", { x: 4, y: 81.5, w: 92, h: 4, size: 6.8, bold: true, color: MUTED, align: "center", prefix: "Member until: " }),
+      f("employeeId", { x: 4, y: 88, w: 92, h: 6, size: 7.5, bold: true, color: p.primary, align: "center", spacing: 0.05, prefix: "MEMBERSHIP ID: " }),
       sh({ x: 0, y: 98.5, w: 100, h: 1.5, fill: p.accent }),
     ]),
     backPortrait(p),
@@ -219,11 +219,11 @@ function bold(p: Palette): IdCardTemplate {
       f("fullName", { x: 36, y: 17, w: 60, h: 14, size: 12.5, bold: true, color: "#ffffff", upper: true }),
       f("designation", { x: 36, y: 31, w: 60, h: 8, size: 8, bold: true, color: p.accent }),
       sh({ x: 36, y: 41, w: 16, h: 1.2, fill: p.accent }),
-      f("department", { x: 36, y: 45, w: 40, h: 7, size: 7, color: "#ffffff", prefix: "Valid till: " }),
+      f("department", { x: 36, y: 45, w: 40, h: 7, size: 7, color: "#ffffff", prefix: "Member until: " }),
       f("phone", { x: 36, y: 53, w: 40, h: 7, size: 7, color: "#ffffff", prefix: "Ph: " }),
       f("email", { x: 36, y: 61, w: 58, h: 7, size: 6.5, color: "#ffffff", prefix: "" }),
-      sh({ x: 36, y: 74, w: 30, h: 14, fill: p.accent, shape: "rounded", radius: 20 }),
-      f("employeeId", { x: 36, y: 74, w: 30, h: 14, size: 8.5, bold: true, color: INK, align: "center", spacing: 0.1 }),
+      sh({ x: 36, y: 74, w: 40, h: 14, fill: p.accent, shape: "rounded", radius: 20 }),
+      f("employeeId", { x: 36, y: 74, w: 40, h: 14, size: 6.5, bold: true, color: INK, align: "center", prefix: "Membership ID: " }),
       sh({ x: 77, y: 58, w: 20, h: 33, fill: "#ffffff", shape: "rounded", radius: 8 }),
       makeEl("qr", { x: 78.5, y: 60, w: 17, h: 28 }),
     ]),
@@ -242,11 +242,11 @@ function gradient(p: Palette): IdCardTemplate {
       makeEl("photo", { x: 25, y: 24, w: 50, h: 31.5, shape: "circle", borderColor: "#ffffff", borderWidth: 1.2 }),
       f("fullName", { x: 4, y: 58, w: 92, h: 6.5, size: 12.5, bold: true, color: INK, align: "center" }),
       f("designation", { x: 4, y: 65, w: 92, h: 5, size: 8.5, bold: true, color: p.primary, align: "center" }),
-      f("department", { x: 4, y: 71, w: 92, h: 4, size: 7, color: MUTED, align: "center" }),
+      f("department", { x: 4, y: 71, w: 92, h: 4, size: 7, color: MUTED, align: "center", prefix: "Member until: " }),
       f("phone", { x: 4, y: 75.5, w: 92, h: 4, size: 7, color: MUTED, align: "center" }),
       f("email", { x: 4, y: 80, w: 92, h: 4, size: 6.5, color: MUTED, align: "center" }),
       sh({ x: 0, y: 90, w: 100, h: 10, fill: p.primary, fill2: p.accent, angle: 90 }),
-      f("employeeId", { x: 0, y: 90, w: 100, h: 10, size: 11, bold: true, color: "#ffffff", align: "center", spacing: 0.18 }),
+      f("employeeId", { x: 0, y: 90, w: 100, h: 10, size: 8.5, bold: true, color: "#ffffff", align: "center", spacing: 0.06, prefix: "MEMBERSHIP ID: " }),
     ]),
     backPortrait(p),
     54,
@@ -266,12 +266,12 @@ function badge(p: Palette): IdCardTemplate {
       sh({ x: 12, y: 53, w: 76, h: 5.5, fill: p.accent, shape: "rounded", radius: 50 }),
       f("designation", { x: 12, y: 53, w: 76, h: 5.5, size: 6.5, bold: true, color: INK, align: "center", upper: true, spacing: 0.06 }),
       f("fullName", { x: 4, y: 61, w: 92, h: 8, size: 15, bold: true, color: p.primary, align: "center", upper: true }),
-      f("department", { x: 4, y: 69.5, w: 92, h: 4.5, size: 8, color: MUTED, align: "center" }),
+      f("department", { x: 4, y: 69.5, w: 92, h: 4.5, size: 7.5, color: MUTED, align: "center", prefix: "Member until: " }),
       f("phone", { x: 4, y: 74.5, w: 92, h: 4, size: 7, color: MUTED, align: "center" }),
       f("email", { x: 4, y: 78.5, w: 92, h: 4, size: 6.5, color: MUTED, align: "center" }),
       makeEl("qr", { x: 40, y: 82.8, w: 20, h: 12.6 }),
       sh({ x: 0, y: 96.5, w: 100, h: 3.5, fill: p.primary }),
-      f("employeeId", { x: 0, y: 96.5, w: 100, h: 3.5, size: 5.5, bold: true, color: "#ffffff", align: "center", spacing: 0.2 }),
+      f("employeeId", { x: 0, y: 96.5, w: 100, h: 3.5, size: 5.5, bold: true, color: "#ffffff", align: "center", spacing: 0.1, prefix: "MEMBERSHIP ID: " }),
     ]),
     backPortrait(p),
     54,
@@ -297,11 +297,51 @@ export const LIBRARY: LibraryItem[] = [
   { id: "bold", name: "Bold", orientation: "landscape", build: bold },
 ];
 
-export const defaultTemplate = (): IdCardTemplate => professional(DEFAULT_PALETTE);
+export type CardFor = "member" | "trainer";
+
+/** Re-words a member layout for trainers: staff ID, joining date instead of "member until", trainer heading. */
+export function forTrainer(tpl: IdCardTemplate): IdCardTemplate {
+  const words = (s: string) =>
+    s
+      .replace(/MEMBERSHIP ID/g, "STAFF ID")
+      .replace(/Membership ID/g, "Staff ID")
+      .replace(/Member until/g, "Joined")
+      .replace(/MEMBER ID CARD/g, "TRAINER ID CARD")
+      .replace(/carried at every visit/g, "carried while on duty");
+  const el = (e: IdEl): IdEl => ({
+    ...e,
+    text: words(e.text),
+    prefix: words(e.prefix),
+    field: e.field === "department" ? "joinDate" : e.field,
+  });
+  const sd = (s: IdSide): IdSide => ({ ...s, elements: s.elements.map(el) });
+  return { ...tpl, front: sd(tpl.front), back: sd(tpl.back) };
+}
+
+export const defaultTemplate = (kind: CardFor = "member"): IdCardTemplate => {
+  const t = professional(DEFAULT_PALETTE);
+  return kind === "trainer" ? forTrainer(t) : t;
+};
+
+/** A trainer (User) shaped like a member, so every data field works on a trainer card. */
+export const trainerAsCardPerson = (u: any) => ({
+  _id: u._id,
+  name: u.name,
+  memberCode: u.employeeCode || `TR-${String(u._id || "").slice(-6).toUpperCase()}`,
+  currentMembership: {
+    planName: (u.trainerProfile?.specializations || []).join(", ") || "Trainer",
+  },
+  phone: u.phone,
+  email: u.email,
+  photo: u.avatar,
+  health: { bloodGroup: u.trainerProfile?.bloodGroup },
+  joinDate: u.trainerProfile?.joiningDate || u.createdAt,
+  dob: u.trainerProfile?.dob,
+});
 
 /** Fills anything a stored design lacks (older or partial saves) so the renderer never sees undefined. */
-export function normalizeTemplate(raw: any): IdCardTemplate {
-  const d = defaultTemplate();
+export function normalizeTemplate(raw: any, kind: CardFor = "member"): IdCardTemplate {
+  const d = defaultTemplate(kind);
   if (!raw || typeof raw !== "object") return d;
   const sideOf = (s: any, fallback: IdSide): IdSide => ({
     bg: typeof s?.bg === "string" ? s.bg : fallback.bg,

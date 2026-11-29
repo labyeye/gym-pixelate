@@ -18,5 +18,8 @@ router.get("/transactions", read, c.transactions);
 router.get("/new-members", read, c.newMembers);
 router.get("/custom/meta", read, c.customMeta);
 router.get("/custom", read, c.custom);
+const d = require("../controllers/detailReportController");
+router.get("/detail", read, d.list);
+router.get("/detail/:key", read, d.run);
 
 module.exports = router;

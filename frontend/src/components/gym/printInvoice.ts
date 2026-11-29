@@ -85,6 +85,12 @@ export async function printInvoice(inv: any, member?: any) {
     const i = full?.data || inv;
     const co = full?.company || {};
     const m = (typeof i.memberId === "object" && i.memberId) || member || {};
+    if (co.receiptDesign?.style === "slip") {
+      // built on the server on the NestHR slip PDF, same file the member gets on WhatsApp
+      tab?.close();
+      await downloadReceipt(i._id, i.invoiceNumber);
+      return;
+    }
     if (co.receiptDesign?.style === "cheque" && tab) {
       const items = (i.items || [])
         .map((x: any) => x.description)

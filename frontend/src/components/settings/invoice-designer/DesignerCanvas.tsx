@@ -8,8 +8,7 @@ import {
   fillVars,
   groupRows,
   isPlainRow,
-  PAGE_H,
-  PAGE_W,
+  pageDims,
   type Block,
   type Float,
   type InvoiceTemplate,
@@ -72,9 +71,11 @@ export function DesignerCanvas({
     return () => ro.disconnect();
   }, []);
 
-  const k = width / PAGE_W;
+  const PG = pageDims(T);
+  const pageW = Math.min(width, PG.w * 1.4); // small papers (A5, thermal) aren't blown up to full width
+  const k = pageW / PG.w;
   const px = (pt: number) => pt * k;
-  const height = px(PAGE_H);
+  const height = px(PG.h);
   const c = computeInvoice(sample.invoice, sample.client, company);
 
   useLayoutEffect(() => {
@@ -933,7 +934,7 @@ export function DesignerCanvas({
   const onMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
-    const dx = ((e.clientX - d.sx) / width) * 100;
+    const dx = ((e.clientX - d.sx) / pageW) * 100;
     const dy = ((e.clientY - d.sy) / height) * 100;
     const clamp = (v: number, lo: number, hi: number) =>
       Math.min(hi, Math.max(lo, v));
@@ -1137,7 +1138,7 @@ export function DesignerCanvas({
         onPointerDown={() => onSelect(null)}
         style={{
           position: "relative",
-          width,
+          width: pageW,
           height,
           background: "#fff",
           boxShadow: "0 2px 16px rgba(0,0,0,.25)",

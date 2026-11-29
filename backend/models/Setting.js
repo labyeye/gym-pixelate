@@ -112,6 +112,7 @@ const settingSchema = new mongoose.Schema(
     receiptDesign: { type: mongoose.Schema.Types.Mixed, default: null },
     // member ID-card design (front/back elements); validated by utils/idCardTemplate.js
     idCardTemplate: { type: mongoose.Schema.Types.Mixed, default: null },
+    trainerIdCardTemplate: { type: mongoose.Schema.Types.Mixed, default: null },
 
     // printed on the invoice: bank details, website, state, terms
     companyWebsite: { type: String, default: "" },

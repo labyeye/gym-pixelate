@@ -54,6 +54,7 @@ import {
   CouponsPage,
   AnnouncementsPage,
   EquipmentPage,
+  VendorsPage,
 } from "./pages/gym/FacilityPages";
 import { NotificationProvider } from "@/components/ui/Notification";
 import RefundNotice from "@/components/RefundNotice";
@@ -329,6 +330,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <EquipmentPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/vendors"
+        element={
+          <ProtectedRoute>
+            <VendorsPage />
           </ProtectedRoute>
         }
       />

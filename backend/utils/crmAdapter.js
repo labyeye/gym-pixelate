@@ -58,6 +58,14 @@ module.exports = require("./crmTenantAdapter")({
     });
     return invoiceNumber;
   },
+  // dashboard "Features" column: GPS-fenced self check-in (+ selfie) from the gym's attendance settings
+  features: async (ids) => {
+    const rows = await require("../models/Setting").find({ tenantId: { $in: ids }, "attendanceGeo.enabled": true }).select("tenantId attendanceGeo").lean();
+    return Object.fromEntries(rows.map((s) => [String(s.tenantId), [
+      s.attendanceGeo.lat != null ? "Geo-fence" : "GPS check-in",
+      s.attendanceGeo.requireFace && "Face",
+    ].filter(Boolean)]));
+  },
   usage: (t, users) =>
     `limits: ${t.limits?.members ?? "—"} members · ${t.limits?.branches ?? "—"} branches · ${users} logins`,
 });

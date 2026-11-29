@@ -20,8 +20,7 @@ import {
   groupRows,
   isPlainRow,
   normalizeTemplate,
-  PAGE_H,
-  PAGE_W,
+  pageDims,
   type Block,
   type Float,
   type Theme,
@@ -920,13 +919,14 @@ export function InvoicePDFDocument({
     );
   }
 
+  const PG = pageDims(tpl.theme);
   const renderFloat = (f: Float) => {
     const box = {
       position: "absolute" as const,
-      left: (f.x / 100) * PAGE_W,
-      top: (f.y / 100) * PAGE_H,
-      width: (f.w / 100) * PAGE_W,
-      height: (f.h / 100) * PAGE_H,
+      left: (f.x / 100) * PG.w,
+      top: (f.y / 100) * PG.h,
+      width: (f.w / 100) * PG.w,
+      height: (f.h / 100) * PG.h,
       opacity: f.opacity,
     };
     if (f.kind === "image")
@@ -957,7 +957,7 @@ export function InvoicePDFDocument({
   const floats = tpl.floats.filter((f) => f.visible);
   return (
     <Document>
-      <Page size="A4" style={S.page}>
+      <Page size={[PG.w, PG.h]} style={S.page}>
         {floats.filter((f) => f.back).map(renderFloat)}
         <View style={S.outer}>
           {groupRows(tpl.blocks.filter((b) => b.visible)).map((row) =>

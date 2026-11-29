@@ -33,7 +33,8 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { IdCardView, assetUrl } from "@/components/idcard/IdCardView";
 import { IdCardLibrary } from "@/components/idcard/IdCardLibrary";
-import { loadIdCardSetup } from "@/lib/idCardData";
+import { idCardKey, loadIdCardSetup } from "@/lib/idCardData";
+import { trainerAsCardPerson, type CardFor } from "@/lib/idCardLibrary";
 import { buildQrMap } from "@/lib/idCardQr";
 import { printIdCards } from "@/lib/printIdCards";
 import {
@@ -196,7 +197,7 @@ const imgSize = (src: string) =>
     i.src = src;
   });
 
-export function IdCardDesigner() {
+export function IdCardDesigner({ kind = "member" }: { kind?: CardFor }) {
   const { toast } = useToast();
   const [template, setTemplate] = useState<IdCardTemplate | null>(null);
   const [company, setCompany] = useState<IdCompany | null>(null);
@@ -308,18 +309,22 @@ export function IdCardDesigner() {
 
   useEffect(() => {
     Promise.all([
-      loadIdCardSetup(),
-      gym.members.list({ status: "active", limit: 100 }).catch(() => null),
+      loadIdCardSetup(kind),
+      (kind === "trainer"
+        ? gym.users.list({ role: "trainer", status: "active" })
+        : gym.members.list({ status: "active", limit: 100 })
+      ).catch(() => null),
     ])
-      .then(([setup, emps]) => {
+      .then(([setup, emps]: [any, any]) => {
         tplRef.current = setup.template;
         setTemplate(setup.template);
         setCompany(setup.company);
         setSavedJson(setup.saved ? JSON.stringify(setup.template) : "");
-        if (emps?.data) setEmployees(emps.data);
+        if (emps?.data)
+          setEmployees(kind === "trainer" ? emps.data.map(trainerAsCardPerson) : emps.data);
       })
       .catch((e) => setError(e.message || "Could not load the designer"));
-  }, []);
+  }, [kind]);
 
   useEffect(() => {
     const el = canvasRef.current;
@@ -481,7 +486,7 @@ export function IdCardDesigner() {
     if (!template) return;
     setSaving(true);
     try {
-      await settingsAPI.update({ idCardTemplate: template });
+      await settingsAPI.update({ [idCardKey(kind)]: template });
       setSavedJson(JSON.stringify(template));
       toast({ title: "ID card design saved", description: "It's now used when you print ID cards." });
     } catch (e: any) {
@@ -1088,7 +1093,7 @@ export function IdCardDesigner() {
       </div>
 
       {showLibrary && (
-        <IdCardLibrary company={company} employee={previewEmp} onPick={applyTemplate} onClose={() => setShowLibrary(false)} />
+        <IdCardLibrary kind={kind} company={company} employee={previewEmp} onPick={applyTemplate} onClose={() => setShowLibrary(false)} />
       )}
     </div>
   );

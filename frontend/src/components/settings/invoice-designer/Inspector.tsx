@@ -3,6 +3,7 @@ import { ImageIcon, Trash2 } from "lucide-react";
 import {
   BLOCK_LABELS,
   CAN_WIDTH,
+  PAGE_SIZES,
   TEMPLATE_VARS,
   type Block,
   type BlockType,
@@ -723,6 +724,12 @@ export function Inspector({
       <p className="text-[10px] text-black/50">
         Click any part of the invoice, or an item in the list, to edit it.
       </p>
+      <Select
+        text="Paper size"
+        value={T.page || "A4"}
+        options={Object.entries(PAGE_SIZES).map(([k, p]) => [k, p.label])}
+        onChange={t("page")}
+      />
       <Color text="Brand colour" value={T.primary} onChange={t("primary")} />
       <Color text="Text colour" value={T.text} onChange={t("text")} />
       <Color text="Secondary text" value={T.muted} onChange={t("muted")} />
@@ -767,7 +774,7 @@ export function Inspector({
       <Num
         text="Page margin"
         value={T.margin}
-        min={8}
+        min={4}
         max={60}
         step={2}
         onChange={t("margin")}

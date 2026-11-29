@@ -1,7 +1,7 @@
 /** Cheque-style member receipt (membership / invoice payments), designed in Settings > Receipt design. */
 
 export interface ReceiptDesign {
-  style: "standard" | "cheque" | "designed";
+  style: "standard" | "cheque" | "designed" | "slip";
   accent: string; // hex
   signatory: string; // printed under the signature line
   note: string; // small line at the bottom

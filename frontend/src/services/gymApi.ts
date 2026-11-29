@@ -134,6 +134,7 @@ export const gym = {
     ...resource("announcements"),
     active: () => get("/announcements/active"),
   },
+  vendors: resource("vendors"),
   equipment: {
     ...resource("equipment"),
     service: (id: string, b: any) => post(`/equipment/${id}/service`, b),
@@ -148,6 +149,7 @@ export const gym = {
     analytics: (p?: any) => get("/reports/analytics", p),
     transactions: (p?: any) => get("/reports/transactions", p),
     newMembers: (p?: any) => get("/reports/new-members", p),
+    detail: (key: string, p?: any) => get(`/reports/detail/${key}`, p),
     customMeta: () => get("/reports/custom/meta"),
     custom: (p?: any) => get("/reports/custom", p),
   },

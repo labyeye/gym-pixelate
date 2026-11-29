@@ -101,7 +101,9 @@ module.exports = (cfg) => {
         "tenantId",
         tenants.map((t) => t._id),
       );
+      const feats = cfg.features ? await cfg.features(tenants.map((t) => t._id)) : null;
       return tenants.map((t) => ({
+        ...(feats && { features: feats[String(t._id)] || [] }),
         id: t._id,
         name: t.name,
         email: t.ownerUser?.email,

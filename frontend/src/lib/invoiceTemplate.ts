@@ -6,6 +6,21 @@
 export const PAGE_W = 595.28; // A4 in points
 export const PAGE_H = 841.89;
 
+// Paper sizes in points (1mm = 2.8346pt). Thermal rolls get a fixed A4-length page.
+export const PAGE_SIZES = {
+  A4: { label: "A4 (210 × 297 mm)", w: 595.28, h: 841.89 },
+  A4L: { label: "A4 landscape", w: 841.89, h: 595.28 },
+  A5: { label: "A5 (148 × 210 mm)", w: 419.53, h: 595.28 },
+  A5L: { label: "A5 landscape", w: 595.28, h: 419.53 },
+  Letter: { label: "US Letter", w: 612, h: 792 },
+  Legal: { label: "US Legal", w: 612, h: 1008 },
+  T80: { label: "Thermal 80 mm", w: 226.77, h: 841.89 },
+  T58: { label: "Thermal 58 mm", w: 164.41, h: 841.89 },
+} as const;
+export type PageKey = keyof typeof PAGE_SIZES;
+export const pageDims = (t?: { page?: string }) =>
+  PAGE_SIZES[(t?.page as PageKey) in PAGE_SIZES ? (t!.page as PageKey) : "A4"];
+
 export type FontKey = "Helvetica" | "Times" | "Courier";
 export type Align = "left" | "center" | "right";
 
@@ -19,6 +34,7 @@ export interface Theme {
   scale: number; // multiplies every font size
   borders: "full" | "lines" | "none"; // outer box + dividers / dividers only / neither
   margin: number; // page side margin in pt
+  page: PageKey; // paper size
 }
 
 export type BlockType =
@@ -165,6 +181,7 @@ export const DEFAULT_THEME: Theme = {
   scale: 1,
   borders: "full",
   margin: 22,
+  page: "A4",
 };
 
 let counter = 0;
@@ -390,53 +407,105 @@ export const templateFor = (
 ): InvoiceTemplate =>
   saved ? normalizeTemplate(saved) : localize(defaultTemplate(), kind, footer);
 
-export const PRESETS: Record<
-  string,
-  { label: string; build: () => InvoiceTemplate }
-> = {
-  classic: { label: "Classic (boxed)", build: defaultTemplate },
+// Template gallery: every style in every paper size. Small papers get a compact layout automatically.
+const STYLES: Record<string, { label: string; apply: (t: InvoiceTemplate) => void }> = {
+  classic: { label: "Classic", apply: () => {} },
   modern: {
-    label: "Modern (accent colour)",
-    build: () => {
-      const t = defaultTemplate();
-      t.theme = {
-        ...t.theme,
-        borders: "lines",
-        border: "#d1d5db",
-        headerBg: "#eef2ff",
-        muted: "#6b7280",
-      };
+    label: "Modern",
+    apply: (t) => {
+      t.theme = { ...t.theme, borders: "lines", border: "#d1d5db", headerBg: "#eef2ff", muted: "#6b7280" };
       t.blocks = t.blocks.map((b) =>
         b.type === "title"
-          ? {
-              ...b,
-              props: { ...b.props, filled: true, align: "left", subtitle: "" },
-            }
-          : b.type === "items"
-            ? { ...b, props: { ...b.props, accentHeader: true } }
-            : b,
+          ? { ...b, props: { ...b.props, filled: true, align: "left", subtitle: "" } }
+          : b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
       );
-      return t;
     },
   },
   minimal: {
-    label: "Minimal (no borders)",
-    build: () => {
-      const t = defaultTemplate();
+    label: "Minimal",
+    apply: (t) => {
       t.theme = { ...t.theme, borders: "none", muted: "#8a8a8a" };
       t.blocks = t.blocks.map((b) =>
         b.type === "title"
           ? { ...b, props: { ...b.props, align: "left", subtitle: "" } }
-          : b.type === "items"
-            ? { ...b, props: { ...b.props, zebra: false } }
-            : b.type === "words"
-              ? { ...b, props: { ...b.props, tint: false } }
-              : b,
+          : b.type === "items" ? { ...b, props: { ...b.props, zebra: false } }
+          : b.type === "words" ? { ...b, props: { ...b.props, tint: false } } : b,
       );
-      return t;
+    },
+  },
+  bold: {
+    label: "Bold colour",
+    apply: (t) => {
+      t.theme = { ...t.theme, primary: "#FA731C", borders: "lines", border: "#111111", headerBg: "#FFE8D6" };
+      t.blocks = t.blocks.map((b) =>
+        b.type === "title"
+          ? { ...b, props: { ...b.props, filled: true, align: "center" } }
+          : b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
+      );
+    },
+  },
+  elegant: {
+    label: "Elegant serif",
+    apply: (t) => {
+      t.theme = { ...t.theme, font: "Times", primary: "#1F2937", border: "#9CA3AF", headerBg: "#F3F4F6", borders: "lines" };
+      t.blocks = t.blocks.map((b) =>
+        b.type === "title" ? { ...b, props: { ...b.props, subtitle: "" } } : b,
+      );
+    },
+  },
+  green: {
+    label: "Fresh green",
+    apply: (t) => {
+      t.theme = { ...t.theme, primary: "#00A36C", border: "#cfe9dd", headerBg: "#E6F7EF", borders: "lines" };
+      t.blocks = t.blocks.map((b) =>
+        b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
+      );
     },
   },
 };
+
+// Narrow / small papers: fewer columns and sections so it still reads well.
+function fitToPage(t: InvoiceTemplate, page: PageKey) {
+  t.theme.page = page;
+  const thermal = page === "T80" || page === "T58";
+  const small = page === "A5" || page === "A5L";
+  if (!thermal && !small) return;
+  t.theme.scale = thermal ? (page === "T58" ? 0.8 : 0.85) : 0.85;
+  t.theme.margin = thermal ? 6 : 14;
+  if (thermal) t.theme.borders = "none";
+  t.blocks = t.blocks
+    .filter((b) => !thermal || !["taxSummary", "words"].includes(b.type))
+    .map((b) => {
+      const p = { ...b.props };
+      if (b.type === "header") Object.assign(p, { layout: "stacked", logoWidth: thermal ? 70 : 110, logoHeight: thermal ? 30 : 40, logoAlign: thermal ? "center" : p.logoAlign, showTaxIds: !thermal });
+      if (b.type === "items") Object.assign(p, { hsn: false, discount: !thermal && p.discount, sno: !thermal, details: !thermal, minRows: thermal ? 0 : 3 });
+      if (b.type === "summary") Object.assign(p, { showBank: !thermal, showTerms: !thermal });
+      if (b.type === "parties" && thermal) Object.assign(p, { showGst: false, showEmail: false });
+      if (b.type === "title" && thermal) Object.assign(p, { align: "center", subtitle: "" });
+      if (b.type === "footer" && thermal) Object.assign(p, { showSignature: false });
+      return { ...b, props: p };
+    });
+}
+
+export const PRESETS: Record<string, { label: string; page: PageKey; style: string; build: () => InvoiceTemplate }> =
+  Object.fromEntries(
+    (Object.keys(PAGE_SIZES) as PageKey[]).flatMap((page) =>
+      Object.entries(STYLES).map(([style, st]) => [
+        `${page}-${style}`,
+        {
+          label: `${st.label} · ${PAGE_SIZES[page].label}`,
+          page,
+          style: st.label,
+          build: () => {
+            const t = defaultTemplate();
+            st.apply(t);
+            fitToPage(t, page);
+            return t;
+          },
+        },
+      ]),
+    ),
+  );
 
 const isHex = (v: any) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 const num = (v: any, min: number, max: number, dflt: number) => {
@@ -463,7 +532,8 @@ export function normalizeTemplate(raw: any): InvoiceTemplate {
     borders: ["full", "lines", "none"].includes(th.borders)
       ? th.borders
       : "full",
-    margin: num(th.margin, 8, 60, 22),
+    margin: num(th.margin, 4, 60, 22),
+    page: th.page in PAGE_SIZES ? th.page : "A4",
   };
   const blocks: Block[] = raw.blocks
     .filter((b: any) => b && b.type in BLOCK_DEFAULTS)

@@ -41,7 +41,7 @@ export function ProfileMenu() {
 
   const isTrial = tenant?.plan === "trial";
   const isPaid = !!tenant && tenant.status === "active" && !isTrial;
-  const badge = isPaid ? "Premium" : null;
+  const badge = isPaid ? "Premium" : isTrial ? "Trial" : null;
   const metered = !!credits?.metered;
   const go = (to: string) => {
     setOpen(false);

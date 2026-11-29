@@ -21,6 +21,33 @@ export interface ReportSpec {
   rows: (string | number | null | undefined)[][];
   company?: string;
   filename: string; // without extension
+  page?: PageSize;
+}
+
+export type PageSize = "A4 portrait" | "A4 landscape" | "A3 landscape";
+// usable print width in px (page minus 12mm margins, 96dpi)
+const PAGE_PX: Record<PageSize, number> = {
+  "A4 portrait": 700,
+  "A4 landscape": 1030,
+  "A3 landscape": 1490,
+};
+
+/** Rough printed width of the table: each column ~ its longest cell (capped) at 11px Arial + padding. */
+export function estimateWidth(headers: string[], rows: ReportSpec["rows"]) {
+  const sample = rows.slice(0, 200);
+  return headers.reduce((w, h, c) => {
+    const longest = Math.max(
+      h.length * 1.1,
+      ...sample.map((r) => String(r[c] ?? "").length),
+    );
+    return w + Math.min(longest, 40) * 6.2 + 20;
+  }, 0);
+}
+
+/** Smallest page the table fits on, or null when it is too wide even for A3 landscape. */
+export function suggestPage(headers: string[], rows: ReportSpec["rows"]): PageSize | null {
+  const w = estimateWidth(headers, rows);
+  return (Object.keys(PAGE_PX) as PageSize[]).find((p) => w <= PAGE_PX[p]) ?? null;
 }
 
 export function exportCSV({ headers, rows, filename }: ReportSpec) {
@@ -37,7 +64,9 @@ export function printReport({
   headers,
   rows,
   company,
+  page = "A4 landscape",
 }: ReportSpec) {
+  const tooWide = estimateWidth(headers, rows) > PAGE_PX[page];
   const win = window.open("", "_blank");
   if (!win) return;
   const now = new Date()
@@ -69,7 +98,8 @@ export function printReport({
   const name = esc(company || "NestGym");
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">${CSP}<title>${esc(title)}</title>
 <style>
-@page{size:A4 landscape;margin:15mm 12mm 18mm}
+@page{size:${page};margin:15mm 12mm 18mm}
+${tooWide ? "td,th{white-space:normal!important;font-size:9px!important;padding:5px 6px!important}" : ""}
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:Arial,sans-serif;font-size:12px;color:#111}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:3px solid #024BAB;padding-bottom:12px;margin-bottom:14px}

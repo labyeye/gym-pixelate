@@ -188,11 +188,6 @@ export default function SubscriptionPage() {
               cap(curPlan, "members") ?? (current === "trial" ? 100 : null),
             )}
             {meter(
-              "Branches",
-              usage.branches,
-              cap(curPlan, "branches") ?? (current === "trial" ? 1 : null),
-            )}
-            {meter(
               "Staff accounts",
               usage.staff,
               cap(curPlan, "staff") ?? (current === "trial" ? 5 : null),
@@ -251,7 +246,7 @@ export default function SubscriptionPage() {
                   ? "Unlimited members"
                   : p.members
                     ? `Up to ${p.members} members`
-                    : "Multi-branch chains"}
+                    : "Custom plan"}
               </p>
               <div className="my-3">
                 {total != null ? (
@@ -280,15 +275,6 @@ export default function SubscriptionPage() {
                 ))}
               </ul>
               <div className="mt-4 flex items-center gap-2 text-[11px] font-black uppercase text-black/50">
-                <span>
-                  {p.limits?.branches == null ? (
-                    <Inf className="inline w-3 h-3" />
-                  ) : (
-                    p.limits.branches
-                  )}{" "}
-                  branch{p.limits?.branches === 1 ? "" : "es"}
-                </span>
-                ·
                 <span>
                   {p.limits?.staff == null ? "∞" : p.limits.staff} staff
                 </span>

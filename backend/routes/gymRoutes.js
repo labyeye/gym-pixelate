@@ -31,6 +31,36 @@ const Expense = require("../models/Expense");
 const Coupon = require("../models/Coupon");
 const Announcement = require("../models/Announcement");
 const Equipment = require("../models/Equipment");
+const Vendor = require("../models/Vendor");
+
+/** Vendor bank details are for money roles only: stripped from responses and ignored on writes for everyone else. */
+const VENDOR_BANK = ["bankAccountName", "bankAccountNo", "bankIfsc", "upiId"];
+const guardVendorBank = (req, res, next) => {
+  if (["gym_owner", "branch_manager", "accountant"].includes(req.user?.role)) return next();
+  for (const k of VENDOR_BANK) if (req.body) delete req.body[k];
+  const strip = (d) => {
+    const o = d && typeof d.toObject === "function" ? d.toObject() : d;
+    if (o && typeof o === "object") for (const k of VENDOR_BANK) delete o[k];
+    return o;
+  };
+  const json = res.json.bind(res);
+  res.json = (b) => {
+    if (b && b.data) b.data = Array.isArray(b.data) ? b.data.map(strip) : strip(b.data);
+    return json(b);
+  };
+  next();
+};
+
+/** Typing a new vendor name on an equipment record adds that vendor to the Vendors list. */
+const ensureVendor = async (doc, req) => {
+  const name = (doc.vendor || "").trim();
+  if (!name || !req.user.tenantId) return;
+  await Vendor.updateOne(
+    { tenantId: req.user.tenantId, name },
+    { $setOnInsert: { tenantId: req.user.tenantId, name } },
+    { upsert: true, collation: { locale: "en", strength: 2 } },
+  ).catch(() => {}); // never block saving the equipment over the vendor list
+};
 const { nextCode } = require("../utils/gym");
 
 /** Mounts list/get/create/update/delete for one resource under `path`, each guarded by `resource` permissions. */
@@ -296,7 +326,20 @@ mount(
       if (!body.code)
         body.code = await nextCode(req.user.tenantId, "equipment", "EQ", 4);
     },
+    beforeSave: ensureVendor,
   }),
+);
+// vendors share the Equipment permission (they exist for equipment purchases)
+mount(
+  "/vendors",
+  "Equipment",
+  crud(Vendor, {
+    module: "Vendor",
+    search: ["name", "contactPerson", "phone", "gstin", "city"],
+    filters: ["category", "isActive"],
+    sort: "name",
+  }),
+  (r) => r.use(guardVendorBank),
 );
 
 const portal = require("../controllers/portalController");

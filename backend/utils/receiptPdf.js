@@ -40,8 +40,53 @@ const hex = (h) => {
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 };
 
+// "slip" style: the NestHR salary-slip PDF (assets/payrollcheque.pdf) with the receipt filled in at the
+// same spots. ponytail: printed labels still say SALARY PAYSLIP until the gym's own PDF replaces that file.
+async function buildSlipReceipt({ invoice, member, setting, gymName, amount }) {
+  const fs = require("fs");
+  const path = require("path");
+  const { POS } = require("./salarySlipPdf");
+  const doc = await PDFDocument.load(fs.readFileSync(path.join(__dirname, "../assets/payrollcheque.pdf")));
+  const page = doc.getPages()[0];
+  const mb = page.getMediaBox();
+  const top = mb.y + mb.height;
+  const f = await doc.embedFont(StandardFonts.Helvetica);
+  const b = await doc.embedFont(StandardFonts.HelveticaBold);
+  const dt = (t, p, over = {}) =>
+    page.drawText(clean(t), { x: over.x ?? p.x, y: top - (over.y ?? p.y), size: p.size, font: p.bold ? b : f, color: rgb(0, 0, 0) });
+  const pad = (n) => String(n).padStart(2, "0");
+  const dd = (d) => { const x = new Date(new Date(d).getTime() + 5.5 * 3600000); return `${pad(x.getUTCDate())}/${pad(x.getUTCMonth() + 1)}/${x.getUTCFullYear()}`; };
+
+  dt(gymName || setting?.companyName || "", POS.gymName);
+  dt(String(setting?.companyAddress || "").slice(0, 60), POS.gymAddress);
+  const pays = (invoice.payments || []).filter((p) => p.type !== "refund");
+  const last = pays[pays.length - 1];
+  const ds = dd(last?.paidAt || invoice.issuedAt || Date.now()).replace(/\//g, "");
+  POS.dateChars.xs.forEach((x, i) => dt(ds[i] || "", POS.dateChars, { x, y: POS.dateChars.y }));
+  dt(member?.name || "Walk-in", POS.name);
+  dt(member?.memberCode || "-", POS.empId);
+  dt(String((invoice.items || [])[0]?.description || "Membership").slice(0, 22), POS.designation);
+  dt(amountInWords(amount).replace(" Rupees Only", " Only"), POS.words);
+  dt(Math.round(amount).toLocaleString("en-IN"), POS.amount);
+  const ms = invoice.membershipId && invoice.membershipId.startDate ? invoice.membershipId : null;
+  if (ms) {
+    dt(dd(ms.startDate), POS.from);
+    dt(dd(ms.endDate), POS.to);
+  }
+  const t = String(last?.method || invoice.paymentMethod || "").toLowerCase() === "cash" ? POS.tickCash : POS.tickBank;
+  const s = 7, Y = top - t.y;
+  page.drawLine({ start: { x: t.x, y: Y + s * 0.35 }, end: { x: t.x + s * 0.35, y: Y }, thickness: 1.4, color: rgb(0, 0, 0) });
+  page.drawLine({ start: { x: t.x + s * 0.35, y: Y }, end: { x: t.x + s, y: Y + s * 0.75 }, thickness: 1.4, color: rgb(0, 0, 0) });
+  return Buffer.from(await doc.save());
+}
+
 async function buildReceiptPdf({ invoice, member, setting, gymName }) {
   const design = setting?.receiptDesign || {};
+  if (design.style === "slip") {
+    const pays = (invoice.payments || []).filter((p) => p.type !== "refund");
+    const amount = pays.length ? pays[pays.length - 1].amount : invoice.paidAmount || 0;
+    return buildSlipReceipt({ invoice, member, setting, gymName, amount });
+  }
   const accent = hex(design.accent);
   const inv = invoice;
   const pays = (inv.payments || []).filter((p) => p.type !== "refund");

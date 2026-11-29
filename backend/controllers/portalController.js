@@ -126,9 +126,15 @@ const overview = asyncHandler(async (req, res) => {
       WorkoutPlan.exists({ memberId: member._id, status: "active" }),
       DietPlan.exists({ memberId: member._id, status: "active" }),
       Setting.findOne({}).select(
-        "companyName companyPhone companyAddress onlinePaymentsEnabled gymTiming",
+        "companyName companyPhone companyAddress onlinePaymentsEnabled gymTiming modules",
       ),
     ]);
+  // opt-in modules (Settings > Modules), off until the owner switches them on
+  const modules = {
+    classes: setting?.modules?.classes === true,
+    personalTraining: setting?.modules?.personalTraining === true,
+    workoutDiet: setting?.modules?.workoutDiet === true,
+  };
   // Membership status shown on the member's home card (no gate/check-in any more, just "is my plan running").
   const now = new Date();
   const current = memberships.find(
@@ -183,10 +189,11 @@ const overview = asyncHandler(async (req, res) => {
       memberships,
       due,
       trainers,
-      locker,
-      pt,
-      hasWorkout: !!workout,
-      hasDiet: !!diet,
+      locker: setting?.modules?.lockers === true ? locker : null,
+      pt: modules.personalTraining ? pt : [],
+      hasWorkout: modules.workoutDiet && !!workout,
+      hasDiet: modules.workoutDiet && !!diet,
+      modules,
     },
   });
 });
@@ -204,20 +211,24 @@ const invoices = asyncHandler(async (req, res) => {
 
 const plans = asyncHandler(async (req, res) => {
   const member = await mine(req);
+  const mods = (await Setting.findOne({}).select("modules").lean())?.modules;
+  const wd = mods?.workoutDiet === true;
   const [workout, diet, measurements] = await Promise.all([
-    WorkoutPlan.findOne({ memberId: member._id, status: "active" })
-      .sort("-createdAt")
-      .populate("trainerId", "name"),
-    DietPlan.findOne({ memberId: member._id, status: "active" }).sort(
-      "-createdAt",
-    ),
+    wd &&
+      WorkoutPlan.findOne({ memberId: member._id, status: "active" })
+        .sort("-createdAt")
+        .populate("trainerId", "name"),
+    wd &&
+      DietPlan.findOne({ memberId: member._id, status: "active" }).sort(
+        "-createdAt",
+      ),
     BodyMeasurement.find({ memberId: member._id })
       .sort("-measuredAt")
       .limit(20),
   ]);
   res.json({
     success: true,
-    data: { workout, diet, measurements, goal: member.fitness },
+    data: { workout: workout || null, diet: diet || null, measurements, goal: member.fitness },
   });
 });
 

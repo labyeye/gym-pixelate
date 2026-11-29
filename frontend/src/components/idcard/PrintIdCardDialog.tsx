@@ -6,12 +6,15 @@ import { printIdCards } from "@/lib/printIdCards";
 import { buildQrMap } from "@/lib/idCardQr";
 import { qrValue, type IdCardTemplate, type IdCompany } from "@/lib/idCard";
 import { cn } from "@/lib/utils";
+import type { CardFor } from "@/lib/idCardLibrary";
 
 /** "Print ID card(s)" for one or more members, using the design saved in Settings → Member ID card. */
 export function PrintIdCardDialog({
   employees,
   onClose,
+  kind = "member",
 }: {
+  kind?: CardFor;
   employees: any[];
   onClose: () => void;
 }) {
@@ -27,7 +30,7 @@ export function PrintIdCardDialog({
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    loadIdCardSetup()
+    loadIdCardSetup(kind)
       .then(async (s) => {
         setSetup(s);
         if (!s.template.backEnabled) setSides("front");
@@ -96,13 +99,13 @@ export function PrintIdCardDialog({
           {setup && (
             <>
               <p className="text-sm">
-                <b>{employees.length}</b> member{employees.length > 1 ? "s" : ""}
+                <b>{employees.length}</b> {kind}{employees.length > 1 ? "s" : ""}
                 {names ? `: ${names}${employees.length > 3 ? "…" : ""}` : ""}
               </p>
               {!setup.saved && (
                 <p className="text-xs text-muted-foreground border-2 border-black/20 p-2">
                   No design saved yet, so the default one is used. Customise it in{" "}
-                  <b>Settings → ID Card Designer</b>.
+                  <b>Settings → {kind === "trainer" ? "Trainer" : "Member"} ID card</b>.
                 </p>
               )}
 

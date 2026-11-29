@@ -56,6 +56,8 @@ async function sendReceipt(tenantId, invoiceId) {
         s.companyName ||
         (await Tenant.findById(tenantId).select("name").lean())?.name ||
         "your gym";
+      if (inv.membershipId && !inv.membershipId.startDate && inv.populate)
+        await inv.populate("membershipId", "startDate endDate");
       const pdf = await buildReceiptPdf({
         invoice: inv,
         member,

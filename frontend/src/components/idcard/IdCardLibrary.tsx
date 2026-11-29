@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { IdCardView } from "@/components/idcard/IdCardView";
 import { buildQrMap } from "@/lib/idCardQr";
 import { cardDims, qrValue, SAMPLE_EMPLOYEE, type IdCardTemplate, type IdCompany } from "@/lib/idCard";
-import { DEFAULT_PALETTE, LIBRARY, PALETTES, type Palette } from "@/lib/idCardLibrary";
+import { DEFAULT_PALETTE, LIBRARY, PALETTES, forTrainer, type CardFor, type Palette } from "@/lib/idCardLibrary";
 import { cn } from "@/lib/utils";
 
 /**
@@ -11,11 +11,13 @@ import { cn } from "@/lib/utils";
  * Picking one loads it into the designer, and it can be undone there.
  */
 export function IdCardLibrary({
+  kind = "member",
   company,
   employee,
   onPick,
   onClose,
 }: {
+  kind?: CardFor;
   company: IdCompany;
   employee: any;
   onPick: (t: IdCardTemplate) => void;
@@ -30,9 +32,9 @@ export function IdCardLibrary({
     () =>
       LIBRARY.filter((l) => orientation === "all" || l.orientation === orientation).map((l) => ({
         ...l,
-        template: l.build(palette),
+        template: kind === "trainer" ? forTrainer(l.build(palette)) : l.build(palette),
       })),
-    [palette, orientation],
+    [palette, orientation, kind],
   );
 
   useEffect(() => {

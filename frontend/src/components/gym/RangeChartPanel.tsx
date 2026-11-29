@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -82,7 +82,7 @@ export default function RangeChartPanel({
         {fmt(Math.round(total))} in this period
       </p>
       <ResponsiveContainer width="100%" height={210}>
-        <BarChart data={data}>
+        <LineChart data={data}>
           <CartesianGrid
             strokeDasharray="3 3"
             stroke="#E5E7EB"
@@ -103,7 +103,7 @@ export default function RangeChartPanel({
             allowDecimals={false}
           />
           <Tooltip
-            cursor={{ fill: `${color}22` }}
+            cursor={{ stroke: color, strokeDasharray: "3 3" }}
             formatter={(v: any) => [fmt(Number(v)), seriesName]}
             contentStyle={{
               border: "2px solid #000",
@@ -112,16 +112,17 @@ export default function RangeChartPanel({
               fontWeight: 700,
             }}
           />
-          <Bar
+          <Line
+            type="monotone"
             dataKey="value"
             name={seriesName}
-            fill={color}
-            stroke="#0A0A0A"
-            strokeWidth={2}
-            radius={[6, 6, 0, 0]}
+            stroke={color}
+            strokeWidth={3}
+            dot={{ r: 3, fill: color, stroke: "#0A0A0A", strokeWidth: 1.5 }}
+            activeDot={{ r: 5 }}
             animationDuration={900}
           />
-        </BarChart>
+        </LineChart>
       </ResponsiveContainer>
     </Panel>
   );

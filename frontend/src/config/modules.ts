@@ -18,7 +18,7 @@ import {
 /**
  * Optional parts of NestGym. The owner can switch each one off in Settings > Modules; its menu
  * entries and pages then disappear. Core screens (members, plans, invoices, reports,
- * subscription, settings) are always on. A module missing from Settings.modules counts as ON, except the attendance groups (OFF until the owner enables them).
+ * subscription, settings) are always on. A module missing from Settings.modules counts as ON, except those in DEFAULT_OFF (OFF until the owner enables them).
  */
 export interface GymModule {
   key: string;
@@ -83,7 +83,7 @@ export const MODULES: GymModule[] = [
     label: "Equipment",
     desc: "Equipment list and maintenance tracker.",
     icon: Wrench,
-    paths: ["/equipment"],
+    paths: ["/equipment", "/vendors"],
   },
   {
     key: "announcements",
@@ -124,8 +124,18 @@ export const MODULES: GymModule[] = [
 
 export type ModuleFlags = Record<string, boolean> | null | undefined;
 
-// attendance is opt-in: off until the owner switches it on in Settings > Modules
-const DEFAULT_OFF = ["trainerAttendance", "staffAttendance", "memberAttendance"];
+// opt-in modules: off until the owner switches them on in Settings > Modules
+const DEFAULT_OFF = [
+  "trainerAttendance",
+  "staffAttendance",
+  "memberAttendance",
+  "classes",
+  "personalTraining",
+  "workoutDiet",
+  "pos",
+  "coupons",
+  "lockers",
+];
 export const moduleOn = (flags: ModuleFlags, key: string) =>
   DEFAULT_OFF.includes(key) ? flags?.[key] === true : flags?.[key] !== false;
 

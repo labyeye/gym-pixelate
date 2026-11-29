@@ -355,10 +355,9 @@ const deleteInvoice = asyncHandler(async (req, res) => {
 
 // Receipt PDF for the "Download receipt" button (tenant-scoped by the Invoice plugin)
 const getInvoicePdf = asyncHandler(async (req, res) => {
-  const invoice = await Invoice.findById(req.params.id).populate(
-    "memberId",
-    "name memberCode phone",
-  );
+  const invoice = await Invoice.findById(req.params.id)
+    .populate("memberId", "name memberCode phone")
+    .populate("membershipId", "startDate endDate");
   if (!invoice) throw fail(404, "Invoice not found");
   const setting = await Setting.findOne({ tenantId: invoice.tenantId }).lean();
   const member =

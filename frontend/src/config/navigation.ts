@@ -27,10 +27,11 @@ import {
   UserCog,
   BadgeCheck,
   UserCheck,
-  Headphones,
+  LifeBuoy,
   ShieldCheck,
   Palmtree,
   Fingerprint,
+  Truck,
 } from "lucide-react";
 
 export type NavIconComponent =
@@ -206,6 +207,7 @@ const allGroups: NavGroup[] = [
         icon: Wrench,
         roles: [...MANAGERS, "trainer"],
       },
+      { title: "Vendors", href: "/vendors", icon: Truck, roles: MANAGERS },
       {
         title: "Announcements",
         href: "/announcements",
@@ -226,7 +228,7 @@ const allGroups: NavGroup[] = [
       {
         title: "Support",
         href: "/support",
-        icon: Headphones,
+        icon: LifeBuoy,
         roles: ["gym_owner", "branch_manager"],
       },
       { title: "Settings", href: "/settings", icon: Settings, roles: MANAGERS },

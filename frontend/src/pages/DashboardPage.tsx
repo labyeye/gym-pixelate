@@ -1,16 +1,15 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
-  XAxis,
-  YAxis,
 } from "recharts";
+
+const PIE = ["#024BAB", "#FA731C", "#00C48C", "#A855F7", "#EF4444", "#14B8A6"];
 import {
   BadgeCheck,
   BadgeX,
@@ -42,9 +41,9 @@ const NbTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-white border-2 border-black px-3 py-2 text-xs">
-      <p className="font-bold mb-1">{label}</p>
+      {label && <p className="font-bold mb-1">{label}</p>}
       {payload.map((p: any) => (
-        <p key={p.dataKey} className="font-bold">
+        <p key={p.name} className="font-bold">
           {p.name}: {p.name === "Revenue" ? inr(p.value) : p.value}
         </p>
       ))}
@@ -159,7 +158,7 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         {[
           money && {
             label: "Collected this month",
@@ -183,6 +182,14 @@ export default function DashboardPage() {
             color: "#FA731C",
             sub: `${st.expiredMemberships ?? 0} expired`,
           },
+          money && moduleOn(modules, "pos") && {
+            label: "POS sales this month",
+            n: ch.posByMonth?.at(-1)?.revenue || 0,
+            prefix: "₹",
+            icon: Boxes,
+            color: "#FA731C",
+            sub: `${inr(ch.posByDay?.at(-1)?.revenue || 0)} today`,
+          },
           money && {
             label: "Dues outstanding",
             n: st.pendingPayments || 0,
@@ -205,114 +212,107 @@ export default function DashboardPage() {
             </FadeIn>
           ))}
       </div>
-      {(st.lowStockProducts > 0 || st.equipmentServiceDue > 0) && (
-        <div className="border-2 border-black bg-[#FA731C]/15 p-3 mb-5 text-sm font-bold">
-          {st.lowStockProducts > 0 && `${st.lowStockProducts} low-stock products`}
-          {st.lowStockProducts > 0 && st.equipmentServiceDue > 0 && " · "}
-          {st.equipmentServiceDue > 0 && `${st.equipmentServiceDue} equipment due for service`}
-        </div>
-      )}
 
-      {money && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <RangeChartPanel
-            title="Collections"
-            seriesName="Collected"
-            color="#024BAB"
-            money
-            daily={(ch.revenueByDay || []).map((d: any) => ({
-              key: d.date,
-              value: d.revenue,
-            }))}
-            monthly={(ch.revenueByMonth || []).map((d: any) => ({
-              key: d.month,
-              value: d.revenue,
-            }))}
-          />
-          <Panel title="Recent collections">
-            <MiniList
-              empty="No payments yet"
-              rows={(st.recentCollections || []).map((r: any, i: number) => ({
-                id: i,
-                a: r.name || "Walk-in",
-                b: `${titleCase(r.method || "")} · ${fmtDate(r.at)}`,
-                c: inr(r.amount),
-              }))}
-            />
-          </Panel>
-        </div>
-      )}
-
-      {(money || desk) && moduleOn(modules, "pos") && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-          <Panel title="Recent shop / POS sales" className="lg:order-1 order-2">
-            <MiniList
-              empty="No sales yet"
-              rows={(st.recentPos || []).map((r: any) => ({
-                id: r._id,
-                a: r.name || "Walk-in",
-                b: `${r.number || ""} · ${fmtDate(r.at)}`,
-                c: inr(r.amount),
-              }))}
-            />
-          </Panel>
-          <div className="lg:order-2 order-1">
-            <RangeChartPanel
-              title="Shop / POS revenue"
-              seriesName="POS sales"
-              color="#FA731C"
-              money
-              daily={(ch.posByDay || []).map((d: any) => ({
-                key: d.date,
-                value: d.revenue,
-              }))}
-              monthly={(ch.posByMonth || []).map((d: any) => ({
-                key: d.month,
-                value: d.revenue,
-              }))}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
-        <RangeChartPanel
-          title="New memberships"
-          seriesName="New"
-          color="#00C48C"
-          daily={(ch.membersByDay || []).map((d: any) => ({
-            key: d.date,
-            value: d.count,
-          }))}
-          monthly={(ch.membershipGrowth || []).map((d: any) => ({
-            key: d.month,
-            value: d.newMemberships,
-          }))}
-        />
-        <Panel title="Recent memberships sold">
-          <MiniList
-            empty="No memberships yet"
-            rows={(st.recentMemberships || []).map((r: any) => ({
-              id: r._id,
-              a: r.memberId?.name || "—",
-              b: `${r.planName} · ${fmtDate(r.createdAt)}`,
-              c: money ? inr(r.totalAmount) : "",
-            }))}
-          />
-        </Panel>
-      </div>
+      {(() => {
+        const showPos = (money || desk) && moduleOn(modules, "pos");
+        const cols = 1 + (money ? 1 : 0) + (showPos ? 1 : 0);
+        const grid = `grid grid-cols-1 ${cols === 3 ? "lg:grid-cols-3" : cols === 2 ? "lg:grid-cols-2" : ""} gap-4 mb-4`;
+        return (
+          <>
+            <div className={grid}>
+              {money && (
+                <RangeChartPanel
+                  title="Collections"
+                  seriesName="Collected"
+                  color="#024BAB"
+                  money
+                  daily={(ch.revenueByDay || []).map((d: any) => ({ key: d.date, value: d.revenue }))}
+                  monthly={(ch.revenueByMonth || []).map((d: any) => ({ key: d.month, value: d.revenue }))}
+                />
+              )}
+              {showPos && (
+                <RangeChartPanel
+                  title="Shop / POS revenue"
+                  seriesName="POS sales"
+                  color="#FA731C"
+                  money
+                  daily={(ch.posByDay || []).map((d: any) => ({ key: d.date, value: d.revenue }))}
+                  monthly={(ch.posByMonth || []).map((d: any) => ({ key: d.month, value: d.revenue }))}
+                />
+              )}
+              <RangeChartPanel
+                title="New memberships"
+                seriesName="New"
+                color="#00C48C"
+                daily={(ch.membersByDay || []).map((d: any) => ({ key: d.date, value: d.count }))}
+                monthly={(ch.membershipGrowth || []).map((d: any) => ({ key: d.month, value: d.newMemberships }))}
+              />
+            </div>
+            <div className={grid}>
+              {money && (
+                <Panel title="Recent collections">
+                  <MiniList
+                    empty="No payments yet"
+                    rows={(st.recentCollections || []).map((r: any, i: number) => ({
+                      id: i,
+                      a: r.name || "Walk-in",
+                      b: `${titleCase(r.method || "")} · ${fmtDate(r.at)}`,
+                      c: inr(r.amount),
+                    }))}
+                  />
+                </Panel>
+              )}
+              {showPos && (
+                <Panel title="Recent shop / POS sales">
+                  <MiniList
+                    empty="No sales yet"
+                    rows={(st.recentPos || []).map((r: any) => ({
+                      id: r._id,
+                      a: r.name || "Walk-in",
+                      b: `${r.number || ""} · ${fmtDate(r.at)}`,
+                      c: inr(r.amount),
+                    }))}
+                  />
+                </Panel>
+              )}
+              <Panel title="Recent memberships sold">
+                <MiniList
+                  empty="No memberships yet"
+                  rows={(st.recentMemberships || []).map((r: any) => ({
+                    id: r._id,
+                    a: r.memberId?.name || "—",
+                    b: `${r.planName} · ${fmtDate(r.createdAt)}`,
+                    c: money ? inr(r.totalAmount) : "",
+                  }))}
+                />
+              </Panel>
+            </div>
+          </>
+        );
+      })()}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
         <Panel title="Plan popularity">
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={st.planMix || []}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="plan" tick={{ fontSize: 10 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+              <PieChart>
                 <Tooltip content={<NbTooltip />} />
-                <Bar dataKey="members" name="Members" fill="#024BAB" radius={[6, 6, 0, 0]} stroke="#0A0A0A" strokeWidth={2} animationDuration={900} />
-              </BarChart>
+                <Legend wrapperStyle={{ fontSize: 11, fontWeight: 700 }} />
+                <Pie
+                  data={st.planMix || []}
+                  dataKey="members"
+                  nameKey="plan"
+                  innerRadius="45%"
+                  outerRadius="80%"
+                  stroke="#0A0A0A"
+                  strokeWidth={2}
+                  animationDuration={900}
+                >
+                  {(st.planMix || []).map((p: any, i: number) => (
+                    <Cell key={p.plan} fill={PIE[i % PIE.length]} />
+                  ))}
+                </Pie>
+              </PieChart>
             </ResponsiveContainer>
           </div>
         </Panel>

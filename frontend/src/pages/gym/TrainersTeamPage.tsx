@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
   Dumbbell,
+  IdCard,
   Loader2,
   Pencil,
   Plus,
@@ -35,6 +36,8 @@ import {
 } from "@/components/gym/kit";
 import { MemberPicker } from "@/components/gym/pickers";
 import { PhotoUpload } from "@/components/gym/PhotoUpload";
+import { PrintIdCardDialog } from "@/components/idcard/PrintIdCardDialog";
+import { trainerAsCardPerson } from "@/lib/idCardLibrary";
 import AttendanceProfileFields, { emptyProfile, profileOf, saveProfile, type AttProfile } from "@/components/attendance/AttendanceProfileFields";
 
 const blank = {
@@ -101,6 +104,7 @@ export default function TrainersTeamPage() {
   const { can } = usePermission();
   const [open, setOpen] = useState<any>(null);
   const [assign, setAssign] = useState<any>(null);
+  const [idPrint, setIdPrint] = useState<any[] | null>(null);
   const [member, setMember] = useState<any>(null);
   const [edit, setEdit] = useState<any>(null);
   const [f, setF] = useState<any>(blank);
@@ -349,6 +353,11 @@ export default function TrainersTeamPage() {
                       }}
                     />
                   )}
+                  <ActionButton
+                    label="Print ID card"
+                    icon={IdCard}
+                    onClick={() => setIdPrint([trainerAsCardPerson(t)])}
+                  />
                   {can("Trainers", "update") && (
                     <ActionButton
                       label="Edit profile"
@@ -362,6 +371,10 @@ export default function TrainersTeamPage() {
           );
         })}
       </DataTable>
+
+      {idPrint && (
+        <PrintIdCardDialog kind="trainer" employees={idPrint} onClose={() => setIdPrint(null)} />
+      )}
 
       <Modal
         open={!!cur}

@@ -285,7 +285,7 @@ export default function SettingsPage() {
                   group: "Gym",
                   items: [
                     { id: "general", label: "General Info", icon: Building2 },
-                    { id: "branches", label: "Branches", icon: GitBranch },
+                    // ponytail: Branches tab hidden for now (single-branch only); re-add this line to bring it back
                     { id: "staff", label: "Users / Staff", icon: Users },
                   ],
                 },
@@ -332,6 +332,7 @@ export default function SettingsPage() {
                             icon: WhatsAppIcon,
                           },
                           { id: "idcard", label: "Member ID card", icon: IdCard },
+                          { id: "trainer-idcard", label: "Trainer ID card", icon: IdCard },
                           { id: "bin", label: "Recycle bin", icon: Trash2 },
                         ],
                       },
@@ -786,7 +787,7 @@ export default function SettingsPage() {
                         Template
                       </label>
                       <div className="flex border-2 border-black">
-                        {(["standard", "cheque", "designed"] as const).map(
+                        {(["standard", "cheque", "slip", "designed"] as const).map(
                           (k) => (
                             <button
                               key={k}
@@ -803,7 +804,9 @@ export default function SettingsPage() {
                             >
                               {k === "cheque"
                                 ? "Cheque template"
-                                : k === "designed"
+                                : k === "slip"
+                                  ? "NestHR slip"
+                                  : k === "designed"
                                   ? "Custom designer"
                                   : "Standard invoice"}
                             </button>
@@ -944,6 +947,11 @@ export default function SettingsPage() {
             {isOwner && (
               <TabsContent value="idcard" className="mt-3 w-full">
                 <IdCardDesigner />
+              </TabsContent>
+            )}
+            {isOwner && (
+              <TabsContent value="trainer-idcard" className="mt-3 w-full">
+                <IdCardDesigner key="trainer" kind="trainer" />
               </TabsContent>
             )}
 
