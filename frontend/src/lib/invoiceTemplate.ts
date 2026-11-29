@@ -408,16 +408,30 @@ export const templateFor = (
   saved ? normalizeTemplate(saved) : localize(defaultTemplate(), kind, footer);
 
 // Template gallery: every style in every paper size. Small papers get a compact layout automatically.
-const STYLES: Record<string, { label: string; apply: (t: InvoiceTemplate) => void }> = {
+const STYLES: Record<
+  string,
+  { label: string; apply: (t: InvoiceTemplate) => void }
+> = {
   classic: { label: "Classic", apply: () => {} },
   modern: {
     label: "Modern",
     apply: (t) => {
-      t.theme = { ...t.theme, borders: "lines", border: "#d1d5db", headerBg: "#eef2ff", muted: "#6b7280" };
+      t.theme = {
+        ...t.theme,
+        borders: "lines",
+        border: "#d1d5db",
+        headerBg: "#eef2ff",
+        muted: "#6b7280",
+      };
       t.blocks = t.blocks.map((b) =>
         b.type === "title"
-          ? { ...b, props: { ...b.props, filled: true, align: "left", subtitle: "" } }
-          : b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
+          ? {
+              ...b,
+              props: { ...b.props, filled: true, align: "left", subtitle: "" },
+            }
+          : b.type === "items"
+            ? { ...b, props: { ...b.props, accentHeader: true } }
+            : b,
       );
     },
   },
@@ -428,26 +442,44 @@ const STYLES: Record<string, { label: string; apply: (t: InvoiceTemplate) => voi
       t.blocks = t.blocks.map((b) =>
         b.type === "title"
           ? { ...b, props: { ...b.props, align: "left", subtitle: "" } }
-          : b.type === "items" ? { ...b, props: { ...b.props, zebra: false } }
-          : b.type === "words" ? { ...b, props: { ...b.props, tint: false } } : b,
+          : b.type === "items"
+            ? { ...b, props: { ...b.props, zebra: false } }
+            : b.type === "words"
+              ? { ...b, props: { ...b.props, tint: false } }
+              : b,
       );
     },
   },
   bold: {
     label: "Bold colour",
     apply: (t) => {
-      t.theme = { ...t.theme, primary: "#FA731C", borders: "lines", border: "#111111", headerBg: "#FFE8D6" };
+      t.theme = {
+        ...t.theme,
+        primary: "#FA731C",
+        borders: "lines",
+        border: "#111111",
+        headerBg: "#FFE8D6",
+      };
       t.blocks = t.blocks.map((b) =>
         b.type === "title"
           ? { ...b, props: { ...b.props, filled: true, align: "center" } }
-          : b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
+          : b.type === "items"
+            ? { ...b, props: { ...b.props, accentHeader: true } }
+            : b,
       );
     },
   },
   elegant: {
     label: "Elegant serif",
     apply: (t) => {
-      t.theme = { ...t.theme, font: "Times", primary: "#1F2937", border: "#9CA3AF", headerBg: "#F3F4F6", borders: "lines" };
+      t.theme = {
+        ...t.theme,
+        font: "Times",
+        primary: "#1F2937",
+        border: "#9CA3AF",
+        headerBg: "#F3F4F6",
+        borders: "lines",
+      };
       t.blocks = t.blocks.map((b) =>
         b.type === "title" ? { ...b, props: { ...b.props, subtitle: "" } } : b,
       );
@@ -456,9 +488,17 @@ const STYLES: Record<string, { label: string; apply: (t: InvoiceTemplate) => voi
   green: {
     label: "Fresh green",
     apply: (t) => {
-      t.theme = { ...t.theme, primary: "#00A36C", border: "#cfe9dd", headerBg: "#E6F7EF", borders: "lines" };
+      t.theme = {
+        ...t.theme,
+        primary: "#00A36C",
+        border: "#cfe9dd",
+        headerBg: "#E6F7EF",
+        borders: "lines",
+      };
       t.blocks = t.blocks.map((b) =>
-        b.type === "items" ? { ...b, props: { ...b.props, accentHeader: true } } : b,
+        b.type === "items"
+          ? { ...b, props: { ...b.props, accentHeader: true } }
+          : b,
       );
     },
   },
@@ -477,35 +517,55 @@ function fitToPage(t: InvoiceTemplate, page: PageKey) {
     .filter((b) => !thermal || !["taxSummary", "words"].includes(b.type))
     .map((b) => {
       const p = { ...b.props };
-      if (b.type === "header") Object.assign(p, { layout: "stacked", logoWidth: thermal ? 70 : 110, logoHeight: thermal ? 30 : 40, logoAlign: thermal ? "center" : p.logoAlign, showTaxIds: !thermal });
-      if (b.type === "items") Object.assign(p, { hsn: false, discount: !thermal && p.discount, sno: !thermal, details: !thermal, minRows: thermal ? 0 : 3 });
-      if (b.type === "summary") Object.assign(p, { showBank: !thermal, showTerms: !thermal });
-      if (b.type === "parties" && thermal) Object.assign(p, { showGst: false, showEmail: false });
-      if (b.type === "title" && thermal) Object.assign(p, { align: "center", subtitle: "" });
-      if (b.type === "footer" && thermal) Object.assign(p, { showSignature: false });
+      if (b.type === "header")
+        Object.assign(p, {
+          layout: "stacked",
+          logoWidth: thermal ? 70 : 110,
+          logoHeight: thermal ? 30 : 40,
+          logoAlign: thermal ? "center" : p.logoAlign,
+          showTaxIds: !thermal,
+        });
+      if (b.type === "items")
+        Object.assign(p, {
+          hsn: false,
+          discount: !thermal && p.discount,
+          sno: !thermal,
+          details: !thermal,
+          minRows: thermal ? 0 : 3,
+        });
+      if (b.type === "summary")
+        Object.assign(p, { showBank: !thermal, showTerms: !thermal });
+      if (b.type === "parties" && thermal)
+        Object.assign(p, { showGst: false, showEmail: false });
+      if (b.type === "title" && thermal)
+        Object.assign(p, { align: "center", subtitle: "" });
+      if (b.type === "footer" && thermal)
+        Object.assign(p, { showSignature: false });
       return { ...b, props: p };
     });
 }
 
-export const PRESETS: Record<string, { label: string; page: PageKey; style: string; build: () => InvoiceTemplate }> =
-  Object.fromEntries(
-    (Object.keys(PAGE_SIZES) as PageKey[]).flatMap((page) =>
-      Object.entries(STYLES).map(([style, st]) => [
-        `${page}-${style}`,
-        {
-          label: `${st.label} · ${PAGE_SIZES[page].label}`,
-          page,
-          style: st.label,
-          build: () => {
-            const t = defaultTemplate();
-            st.apply(t);
-            fitToPage(t, page);
-            return t;
-          },
+export const PRESETS: Record<
+  string,
+  { label: string; page: PageKey; style: string; build: () => InvoiceTemplate }
+> = Object.fromEntries(
+  (Object.keys(PAGE_SIZES) as PageKey[]).flatMap((page) =>
+    Object.entries(STYLES).map(([style, st]) => [
+      `${page}-${style}`,
+      {
+        label: `${st.label} · ${PAGE_SIZES[page].label}`,
+        page,
+        style: st.label,
+        build: () => {
+          const t = defaultTemplate();
+          st.apply(t);
+          fitToPage(t, page);
+          return t;
         },
-      ]),
-    ),
-  );
+      },
+    ]),
+  ),
+);
 
 const isHex = (v: any) => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 const num = (v: any, min: number, max: number, dflt: number) => {

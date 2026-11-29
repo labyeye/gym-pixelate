@@ -53,7 +53,6 @@ import {
 import { printInvoice } from "@/components/gym/printInvoice";
 import { Modal as PModal } from "@/components/gym/kit";
 import { KeyRound } from "lucide-react";
-import AutopayButton from "@/components/gym/AutopayButton";
 import WalletPanel from "@/components/gym/WalletPanel";
 import PrivacyPanel from "@/components/gym/PrivacyPanel";
 
@@ -221,7 +220,6 @@ export default function MemberProfilePage() {
             <KeyRound className="w-4 h-4" />{" "}
             {member.userId ? "Reset portal login" : "Portal login"}
           </Btn>
-          {current && <AutopayButton member={member} membership={current} />}
           <Btn
             light
             onClick={() =>

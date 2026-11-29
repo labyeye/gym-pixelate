@@ -23,6 +23,7 @@ import {
   Unlock,
 } from 'lucide-react-native';
 import ResourceScreen from '../../components/ResourceScreen';
+import CompactRow from '../../components/DetailsReveal';
 import { MemberPicker } from '../../components/pickers';
 import {
   Btn,
@@ -87,6 +88,7 @@ export function PlansScreen() {
         </MiniStatRow>
       )}
       card={r => ({ title: r.name })}
+      bareCard
       renderCard={(r, actions) => {
         const inc = [
           r.includes?.classes && { icon: CalendarClock, t: 'Classes' },
@@ -99,148 +101,51 @@ export function PlansScreen() {
           r.includes?.dietConsult && { icon: Apple, t: 'Diet' },
         ].filter(Boolean) as { icon: any; t: string }[];
         return (
-          <>
-            <View style={S.rowBetween}>
+          <CompactRow
+            avatar={
               <View
                 style={{
-                  flexDirection: 'row',
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: '#024BAB',
+                  backgroundColor: '#024BAB1A',
                   alignItems: 'center',
-                  gap: 10,
-                  flex: 1,
+                  justifyContent: 'center',
                 }}
               >
-                <View
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 8,
-                    borderWidth: 2,
-                    borderColor: '#024BAB',
-                    backgroundColor: '#024BAB1A',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Layers size={20} color="#024BAB" />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3} numberOfLines={1}>
-                    {r.name}
-                  </Text>
-                  <Text style={S.small} numberOfLines={1}>
-                    {titleCase(r.category)} · {titleCase(r.type)}
-                  </Text>
-                </View>
+                <Layers size={16} color="#024BAB" />
               </View>
-              <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Text style={[S.h2, { color: C.primary }]}>{inr(r.price)}</Text>
-                <Pill value={r.isActive ? 'active' : 'inactive'} />
-              </View>
-            </View>
-            <View
-              style={{
-                flexDirection: 'row',
-                marginTop: 12,
-                borderTopWidth: 1,
-                borderBottomWidth: 1,
-                borderColor: '#E5E7EB',
-              }}
-            >
-              {[
-                [Clock3, `${r.durationDays} days`, 'Duration'],
-                [
-                  Tag,
-                  `${r.gstPercent}% ${r.priceIncludesGst ? 'incl.' : 'extra'}`,
-                  'GST',
-                ],
-                [
-                  Snowflake,
-                  r.freezeAllowedDays
-                    ? `${r.freezeAllowedDays}d × ${r.maxFreezes}`
-                    : 'No',
-                  'Freeze',
-                ],
-              ].map(([Ic, v, k]: any, i) => (
-                <View
-                  key={k}
-                  style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    paddingVertical: 8,
-                    borderLeftWidth: i ? 1 : 0,
-                    borderColor: '#E5E7EB',
-                  }}
-                >
-                  <Ic size={14} color={C.primary} />
-                  <Text
-                    style={[
-                      S.body,
-                      { fontSize: 12, fontFamily: 'DMSans-Bold', marginTop: 2 },
-                    ]}
-                  >
-                    {v}
-                  </Text>
-                  <Text
-                    style={[
-                      S.small,
-                      { fontSize: 9, textTransform: 'uppercase' },
-                    ]}
-                  >
-                    {k}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            {(inc.length > 0 || !!r.admissionFee) && (
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: 6,
-                  marginTop: 10,
-                }}
-              >
-                {inc.map(x => (
-                  <View
-                    key={x.t}
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 4,
-                      backgroundColor: '#F3F4F6',
-                      borderRadius: 12,
-                      paddingHorizontal: 8,
-                      paddingVertical: 3,
-                    }}
-                  >
-                    <x.icon size={11} color={C.black} />
-                    <Text style={[S.small, { color: C.black, fontSize: 11 }]}>
-                      {x.t}
-                    </Text>
-                  </View>
-                ))}
-                {!!r.admissionFee && (
-                  <Text style={[S.small, { alignSelf: 'center' }]}>
-                    +{inr(r.admissionFee)} joining
-                  </Text>
-                )}
-              </View>
-            )}
-            <View style={[S.rowBetween, { marginTop: 10 }]}>
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
-              >
-                <Users size={15} color={C.primary} />
-                <Text style={[S.body, { fontFamily: 'DMSans-Bold' }]}>
-                  {r.subscribers?.active ?? 0} subscribers
-                </Text>
-                <Text style={S.small}>
-                  · {r.subscribers?.total ?? 0} all-time
-                </Text>
-              </View>
-              {actions}
-            </View>
-          </>
+            }
+            title={r.name}
+            sub={`${inr(r.price)} · ${r.durationDays} days`}
+            status={<Pill value={r.isActive ? 'active' : 'inactive'} />}
+            right={actions}
+            rows={[
+              ['Category', titleCase(r.category)],
+              ['Type', titleCase(r.type)],
+              ['Price', inr(r.price)],
+              [
+                'GST',
+                `${r.gstPercent}% ${r.priceIncludesGst ? 'incl.' : 'extra'}`,
+              ],
+              ['Duration', `${r.durationDays} days`],
+              ['Joining fee', r.admissionFee ? inr(r.admissionFee) : ''],
+              [
+                'Freeze',
+                r.freezeAllowedDays
+                  ? `${r.freezeAllowedDays}d × ${r.maxFreezes}`
+                  : 'Not allowed',
+              ],
+              ['Includes', inc.map(x => x.t).join(', ')],
+              [
+                'Subscribers',
+                `${r.subscribers?.active ?? 0} active · ${r.subscribers?.total ?? 0} all-time`,
+              ],
+              ['Description', r.description],
+            ]}
+          />
         );
       }}
       fields={[
@@ -593,8 +498,8 @@ export function CouponsScreen() {
         pill: !r.isActive
           ? 'inactive'
           : r.validTill && new Date(r.validTill) < new Date()
-          ? 'expired'
-          : 'active',
+            ? 'expired'
+            : 'active',
         lines: [
           [
             'Offer',
@@ -714,6 +619,12 @@ export function AnnouncementsScreen() {
           label: 'Pin to top',
           type: 'checkbox',
           hint: 'Show first',
+        },
+        {
+          key: 'sendWhatsApp',
+          label: 'Send on WhatsApp',
+          type: 'checkbox',
+          hint: 'Messages the chosen audience once, using WhatsApp credits',
         },
       ]}
     />

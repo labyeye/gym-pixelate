@@ -220,8 +220,8 @@ export default function CreditsScreen() {
                   {r.type === 'topup'
                     ? 'Top-up'
                     : r.type === 'bonus'
-                    ? 'Bonus credits'
-                    : EVENT_LABEL[r.event] || r.event || r.type}
+                      ? 'Bonus credits'
+                      : EVENT_LABEL[r.event] || r.event || r.type}
                 </Text>
                 <Text style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
                   {fmtDateTime(r.createdAt)}
@@ -243,8 +243,8 @@ export default function CreditsScreen() {
                     r.credits > 0
                       ? C.success
                       : r.credits === 0
-                      ? '#94a3b8'
-                      : C.black,
+                        ? '#94a3b8'
+                        : C.black,
                 }}
               >
                 {r.credits > 0 ? '+' : ''}

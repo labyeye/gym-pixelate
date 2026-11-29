@@ -18,7 +18,14 @@ const vendorSchema = new mongoose.Schema(
     notes: { type: String, trim: true },
     category: {
       type: String,
-      enum: ["equipment", "supplements", "cleaning", "repair_service", "merchandise", "other"],
+      enum: [
+        "equipment",
+        "supplements",
+        "cleaning",
+        "repair_service",
+        "merchandise",
+        "other",
+      ],
       default: "equipment",
     },
     whatsapp: { type: String, trim: true },
@@ -36,6 +43,9 @@ const vendorSchema = new mongoose.Schema(
   },
   { timestamps: true },
 );
-vendorSchema.index({ tenantId: 1, name: 1 }, { unique: true, collation: { locale: "en", strength: 2 } });
+vendorSchema.index(
+  { tenantId: 1, name: 1 },
+  { unique: true, collation: { locale: "en", strength: 2 } },
+);
 
 module.exports = mongoose.model("Vendor", vendorSchema);

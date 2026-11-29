@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -15,6 +16,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { gym } from "@/services/gymApi";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { usePermission } from "@/hooks/usePermission";
 import { SellMembershipModal } from "@/components/gym/SellMembershipModal";
 import { PaymentModal } from "@/components/gym/ActionModals";
@@ -101,11 +103,37 @@ export default function MembershipsPage() {
     <AppLayout title="Memberships">
       <Toolbar
         right={
-          can("Memberships", "create") && (
-            <Btn onClick={() => setSell({ mode: "sell" })}>
-              <Plus className="w-4 h-4" /> Sell membership
-            </Btn>
-          )
+          <>
+            <ExportImport
+              name="memberships"
+              fetchRows={() =>
+                fetchAllPages((pg) =>
+                  gym.memberships.list({ ...params, ...pg }),
+                )
+              }
+              cols={[
+                { header: "Member ID", value: (m: any) => m.memberId?.memberCode },
+                { header: "Member", value: (m: any) => m.memberId?.name },
+                { header: "Phone", value: (m: any) => m.memberId?.phone },
+                { header: "Plan", value: (m: any) => m.planName },
+                { header: "Start", value: (m: any) => fmtDate(m.startDate) },
+                { header: "End", value: (m: any) => fmtDate(m.endDate) },
+                { header: "Total", value: (m: any) => m.totalAmount },
+                { header: "Paid", value: (m: any) => m.paidAmount },
+                {
+                  header: "Due",
+                  value: (m: any) =>
+                    Math.max(0, (m.totalAmount || 0) - (m.paidAmount || 0)),
+                },
+                { header: "Status", value: (m: any) => m.status },
+              ]}
+            />
+            {can("Memberships", "create") && (
+              <Btn onClick={() => setSell({ mode: "sell" })}>
+                <Plus className="w-4 h-4" /> Sell membership
+              </Btn>
+            )}
+          </>
         }
       >
         <SearchBox
@@ -207,6 +235,22 @@ export default function MembershipsPage() {
               </Td>
               <Td>
                 <RowActions>
+                  {m.invoiceId && (m.paidAmount || 0) > 0 && (
+                    <ActionButton
+                      icon={WhatsAppIcon}
+                      label="Send receipt on WhatsApp"
+                      onClick={() =>
+                        gym.invoices
+                          .sendReceipt(m.invoiceId)
+                          .then(() =>
+                            notify.success("Receipt sent on WhatsApp"),
+                          )
+                          .catch((e: any) =>
+                            notify.error("Receipt not sent", e.message),
+                          )
+                      }
+                    />
+                  )}
                   {m.invoiceId && (
                     <ActionButton
                       icon={Download}

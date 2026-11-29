@@ -2,7 +2,6 @@ const asyncHandler = require("express-async-handler");
 const Setting = require("../models/Setting");
 const { invalidatePermissionsCache } = require("../middleware/checkPermission");
 const { clearPolicyCache } = require("../utils/twoFaPolicy");
-const { encrypt } = require("../utils/encryption");
 const { sanitizeInvoiceTemplate } = require("../utils/invoiceTemplate");
 const { sanitizeIdCardTemplate } = require("../utils/idCardTemplate");
 
@@ -30,27 +29,12 @@ const sanitizeModules = (m) =>
     ]),
   );
 
-// razorpayKeySecret (plain, write-only) -> razorpayKeySecretEnc; a client can never set the encrypted field directly
-const prepare = (body) => {
-  const {
-    razorpayKeySecret,
-    razorpayKeySecretEnc,
-    razorpayWebhookSecret,
-    razorpayWebhookSecretEnc,
-    ...rest
-  } = body || {};
-  if (razorpayKeySecret)
-    rest.razorpayKeySecretEnc = encrypt(String(razorpayKeySecret).trim());
-  if (razorpayWebhookSecret)
-    rest.razorpayWebhookSecretEnc = encrypt(
-      String(razorpayWebhookSecret).trim(),
-    );
-  return rest;
-};
+
+// Old gateway fields (removed from the schema) can still sit in Mongo: never send them out.
+const LEGACY = /^(razorpay|cashfree|phonepe|payu|paymentGateway|gatewaySandbox)/;
 const safe = (doc) => {
   const o = doc.toObject ? doc.toObject() : { ...doc };
-  delete o.razorpayKeySecretEnc;
-  delete o.razorpayWebhookSecretEnc;
+  for (const k of Object.keys(o)) if (LEGACY.test(k)) delete o[k];
   return o;
 };
 
@@ -58,7 +42,9 @@ const safe = (doc) => {
 const sanitizeReceiptDesign = (d) => {
   const str = (v, n) => String(v ?? "").slice(0, n);
   return {
-    style: ["cheque", "designed", "slip"].includes(d?.style) ? d.style : "standard",
+    style: ["cheque", "designed", "slip"].includes(d?.style)
+      ? d.style
+      : "standard",
     accent: /^#[0-9a-f]{6}$/i.test(d?.accent) ? d.accent : "#024BAB",
     signatory: str(d?.signatory, 60),
     note: str(d?.note, 200),
@@ -76,16 +62,9 @@ const getSettings = asyncHandler(async (req, res) => {
     setting = await Setting.create(tenantFilter);
   }
 
-  const saved = await Setting.findOne(tenantFilter).select(
-    "+razorpayKeySecretEnc +razorpayWebhookSecretEnc",
-  );
   res.json({
     success: true,
-    data: {
-      ...safe(setting),
-      razorpaySecretSaved: !!saved?.razorpayKeySecretEnc,
-      razorpayWebhookSecretSaved: !!saved?.razorpayWebhookSecretEnc,
-    },
+    data: safe(setting),
   });
 });
 
@@ -138,12 +117,21 @@ const updateSettings = asyncHandler(async (req, res) => {
       radiusMeters: Math.min(5000, Math.max(20, Number(g.radiusMeters) || 200)),
     };
   }
+  const body = { ...(req.body || {}) };
+  for (const k of Object.keys(body)) if (LEGACY.test(k)) delete body[k];
+  if (body.upiId != null) {
+    body.upiId = String(body.upiId).trim();
+    if (body.upiId && !/^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/.test(body.upiId)) {
+      res.status(400);
+      throw new Error("Enter a valid UPI ID, like gymname@okaxis");
+    }
+  }
   let setting = await Setting.findOne(tenantFilter);
 
   if (!setting) {
-    setting = await Setting.create({ ...prepare(req.body), ...tenantFilter });
+    setting = await Setting.create({ ...body, ...tenantFilter });
   } else {
-    setting = await Setting.findOneAndUpdate(tenantFilter, prepare(req.body), {
+    setting = await Setting.findOneAndUpdate(tenantFilter, body, {
       new: true,
       runValidators: true,
     });
@@ -152,16 +140,9 @@ const updateSettings = asyncHandler(async (req, res) => {
   invalidatePermissionsCache(req.user.tenantId);
   clearPolicyCache(req.user.tenantId);
 
-  const saved = await Setting.findOne(tenantFilter).select(
-    "+razorpayKeySecretEnc +razorpayWebhookSecretEnc",
-  );
   res.json({
     success: true,
-    data: {
-      ...safe(setting),
-      razorpaySecretSaved: !!saved?.razorpayKeySecretEnc,
-      razorpayWebhookSecretSaved: !!saved?.razorpayWebhookSecretEnc,
-    },
+    data: safe(setting),
   });
 });
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { Switch, Text, TouchableOpacity, View } from 'react-native';
 import { LogOut } from 'lucide-react-native';
 import { authAPI, request, settingsAPI, usersAPI } from '../api/api';
 import { isManager, useAuth } from '../contexts/AuthContext';
@@ -12,7 +12,6 @@ import { MODULES, moduleOn } from '../config/modules';
 import { PhotoPicker } from '../components/PhotoPicker';
 import {
   Btn,
-  CheckField,
   Empty,
   Input,
   Loader,
@@ -29,6 +28,8 @@ import {
   Rise,
   Pair,
 } from '../components/ui';
+import UpiSettings from '../components/UpiSettings';
+import { showAlert } from '../components/AppAlert';
 
 const STAFF_ROLES = ['branch_manager', 'receptionist', 'trainer', 'accountant'];
 const PROFILE0: any = {
@@ -52,8 +53,8 @@ const PROFILE0: any = {
   invoiceTerms: [],
   gymTiming: { open: '06:00', close: '22:00' },
   onlinePaymentsEnabled: false,
-  razorpayKeyId: '',
-  razorpayKeySecret: '',
+  upiId: '',
+  upiName: '',
 };
 
 export default function SettingsScreen() {
@@ -118,14 +119,10 @@ export default function SettingsScreen() {
         'permissions',
         'modules',
         'invoiceTemplate',
-        'razorpaySecretSaved',
-        'razorpayKeySecret',
       ];
       const body: any = Object.fromEntries(
         Object.entries(profile).filter(([k]) => !SERVER_ONLY.includes(k)),
       );
-      if (profile.razorpayKeySecret)
-        body.razorpayKeySecret = profile.razorpayKeySecret; // write-only; blank keeps the saved secret
       await settingsAPI.update({
         ...body,
         companyGST: (body.companyGST || '').trim().toUpperCase(),
@@ -184,7 +181,7 @@ export default function SettingsScreen() {
     }
   };
   const confirmLogout = () =>
-    Alert.alert('Sign out?', undefined, [
+    showAlert('Sign out?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: logout },
     ]);
@@ -402,38 +399,7 @@ export default function SettingsScreen() {
                 }
               />
             </Pair>
-            <Panel title="Member online payments (your own Razorpay)">
-              <Text style={[S.small, { marginBottom: 10 }]}>
-                Members pay dues from their portal; money goes straight to your
-                Razorpay. Use your Razorpay Key ID and Key Secret.
-              </Text>
-              <CheckField
-                hint="Allow members to pay online"
-                value={!!profile.onlinePaymentsEnabled}
-                onChange={p('onlinePaymentsEnabled')}
-              />
-              <Pair>
-                <Input
-                  label="Key ID"
-                  autoCapitalize="none"
-                  placeholder="rzp_live_…"
-                  value={profile.razorpayKeyId ?? ''}
-                  onChangeText={p('razorpayKeyId')}
-                />
-                <Input
-                  label="Key Secret"
-                  secureTextEntry
-                  autoCapitalize="none"
-                  placeholder={
-                    profile.razorpaySecretSaved
-                      ? 'Secret saved — type to replace'
-                      : 'Key Secret'
-                  }
-                  value={profile.razorpayKeySecret ?? ''}
-                  onChangeText={p('razorpayKeySecret')}
-                />
-              </Pair>
-            </Panel>
+            <UpiSettings profile={profile} set={p} />
             <Btn label="Save settings" busy={saving} onPress={saveGeneral} />
           </>
         ))}

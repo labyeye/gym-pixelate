@@ -27,12 +27,10 @@ module.exports = async (req, res, next) => {
     }
   }
   if (!ok)
-    return res
-      .status(400)
-      .json({
-        success: false,
-        code: "CAPTCHA",
-        message: "Please complete the verification and try again.",
-      });
+    return res.status(400).json({
+      success: false,
+      code: "CAPTCHA",
+      message: "Please complete the verification and try again.",
+    });
   next();
 };

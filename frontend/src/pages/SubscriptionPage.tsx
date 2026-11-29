@@ -259,7 +259,8 @@ export default function SubscriptionPage() {
                       </span>
                     </p>
                     <p className="text-xs font-bold text-black/50">
-                      + 18% GST = {rupees(Math.round(total * 1.18))} billed yearly
+                      + 18% GST = {rupees(Math.round(total * 1.18))} billed
+                      yearly
                     </p>
                   </>
                 ) : (

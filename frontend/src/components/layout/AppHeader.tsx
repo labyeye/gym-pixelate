@@ -71,7 +71,9 @@ export function AppHeader({ title, onMenuOpen }: AppHeaderProps) {
           >
             <Bell className="w-[18px] h-[18px] text-black" />
             {items.length > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 bg-[#FA731C] border border-black rounded-xl text-[9px] font-bold text-white flex items-center justify-center">{items.length > 9 ? "9+" : items.length}</span>
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 bg-[#FA731C] border border-black rounded-xl text-[9px] font-bold text-white flex items-center justify-center">
+                {items.length > 9 ? "9+" : items.length}
+              </span>
             )}
           </button>
           {open && (

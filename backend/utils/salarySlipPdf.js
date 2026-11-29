@@ -24,10 +24,21 @@ const POS = {
   tickBank: { x: 203, y: 173 },
 };
 
-const clean = (s) => String(s ?? "").replace(/[^\x20-\x7E]/g, "").replace(/[\r\n]+/g, " ").trim();
+const clean = (s) =>
+  String(s ?? "")
+    .replace(/[^\x20-\x7E]/g, "")
+    .replace(/[\r\n]+/g, " ")
+    .trim();
 
 // row: one entry of staffController payroll(); month "YYYY-MM"; mode "cash" | "bank"
-async function buildSalarySlipPdf({ row, month, mode = "bank", gymName, gymAddress, empId }) {
+async function buildSalarySlipPdf({
+  row,
+  month,
+  mode = "bank",
+  gymName,
+  gymAddress,
+  empId,
+}) {
   const doc = fs.existsSync(TEMPLATE)
     ? await PDFDocument.load(fs.readFileSync(TEMPLATE))
     : await PDFDocument.create();
@@ -57,7 +68,11 @@ async function buildSalarySlipPdf({ row, month, mode = "bank", gymName, gymAddre
   let ly = POS.gymAddress.y;
   for (const w of clean(gymAddress).split(" ")) {
     const t = line ? line + " " + w : w;
-    if (font.widthOfTextAtSize(t, POS.gymAddress.size) > POS.gymAddress.maxWidth && line) {
+    if (
+      font.widthOfTextAtSize(t, POS.gymAddress.size) >
+        POS.gymAddress.maxWidth &&
+      line
+    ) {
       dt(line, POS.gymAddress, { y: ly });
       line = w;
       ly += POS.gymAddress.lineHeight;
@@ -66,8 +81,11 @@ async function buildSalarySlipPdf({ row, month, mode = "bank", gymName, gymAddre
   if (line) dt(line, POS.gymAddress, { y: ly });
 
   const now = new Date(Date.now() + 5.5 * 3600000);
-  const ds = pad(now.getUTCDate()) + pad(now.getUTCMonth() + 1) + now.getUTCFullYear();
-  POS.dateChars.xs.forEach((x, i) => dt(ds[i] || "", POS.dateChars, { x, y: POS.dateChars.y }));
+  const ds =
+    pad(now.getUTCDate()) + pad(now.getUTCMonth() + 1) + now.getUTCFullYear();
+  POS.dateChars.xs.forEach((x, i) =>
+    dt(ds[i] || "", POS.dateChars, { x, y: POS.dateChars.y }),
+  );
 
   dt(row.name || "-", POS.name);
   dt(empId || "-", POS.empId);
@@ -80,8 +98,18 @@ async function buildSalarySlipPdf({ row, month, mode = "bank", gymName, gymAddre
   const t = mode === "cash" ? POS.tickCash : POS.tickBank;
   const size = 7;
   const Y = top - t.y;
-  page.drawLine({ start: { x: t.x, y: Y + size * 0.35 }, end: { x: t.x + size * 0.35, y: Y }, thickness: 1.4, color: rgb(0, 0, 0) });
-  page.drawLine({ start: { x: t.x + size * 0.35, y: Y }, end: { x: t.x + size, y: Y + size * 0.75 }, thickness: 1.4, color: rgb(0, 0, 0) });
+  page.drawLine({
+    start: { x: t.x, y: Y + size * 0.35 },
+    end: { x: t.x + size * 0.35, y: Y },
+    thickness: 1.4,
+    color: rgb(0, 0, 0),
+  });
+  page.drawLine({
+    start: { x: t.x + size * 0.35, y: Y },
+    end: { x: t.x + size, y: Y + size * 0.75 },
+    thickness: 1.4,
+    color: rgb(0, 0, 0),
+  });
 
   return Buffer.from(await doc.save());
 }

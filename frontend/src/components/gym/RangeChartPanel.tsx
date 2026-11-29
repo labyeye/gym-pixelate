@@ -1,8 +1,8 @@
 import { useState } from "react";
 import {
+  Area,
+  AreaChart,
   CartesianGrid,
-  Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -61,6 +61,7 @@ export default function RangeChartPanel({
   }
   const total = data.reduce((s, p) => s + p.value, 0);
   const fmt = (n: number) => (money ? inr(n) : String(n));
+  const gid = `rcp-${color.replace("#", "")}`;
   return (
     <Panel
       title={`${title} — ${caption}`}
@@ -82,7 +83,13 @@ export default function RangeChartPanel({
         {fmt(Math.round(total))} in this period
       </p>
       <ResponsiveContainer width="100%" height={210}>
-        <LineChart data={data}>
+        <AreaChart data={data}>
+          <defs>
+            <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity={0.35} />
+              <stop offset="100%" stopColor={color} stopOpacity={0.02} />
+            </linearGradient>
+          </defs>
           <CartesianGrid
             strokeDasharray="3 3"
             stroke="#E5E7EB"
@@ -112,17 +119,18 @@ export default function RangeChartPanel({
               fontWeight: 700,
             }}
           />
-          <Line
+          <Area
             type="monotone"
             dataKey="value"
             name={seriesName}
             stroke={color}
             strokeWidth={3}
+            fill={`url(#${gid})`}
             dot={{ r: 3, fill: color, stroke: "#0A0A0A", strokeWidth: 1.5 }}
             activeDot={{ r: 5 }}
             animationDuration={900}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </Panel>
   );

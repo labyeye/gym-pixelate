@@ -16,7 +16,7 @@ const PTPackage = require("../models/PTPackage");
 const classes = require("./classController");
 const ops = require("./opsController");
 const logActivity = require("../utils/activityLogger");
-const pay = require("../utils/gymPay");
+const links = require("../utils/paymentLinks");
 const GymClass = require("../models/GymClass");
 const {
   fail,
@@ -126,7 +126,7 @@ const overview = asyncHandler(async (req, res) => {
       WorkoutPlan.exists({ memberId: member._id, status: "active" }),
       DietPlan.exists({ memberId: member._id, status: "active" }),
       Setting.findOne({}).select(
-        "companyName companyPhone companyAddress onlinePaymentsEnabled gymTiming modules",
+        "companyName companyPhone companyAddress onlinePaymentsEnabled upiId gymTiming modules",
       ),
     ]);
   // opt-in modules (Settings > Modules), off until the owner switches them on
@@ -173,7 +173,8 @@ const overview = asyncHandler(async (req, res) => {
         phone: setting?.companyPhone,
         address: setting?.companyAddress,
         timing: setting?.gymTiming,
-        onlinePayments: !!setting?.onlinePaymentsEnabled,
+        onlinePayments: !!(setting?.onlinePaymentsEnabled && setting?.upiId),
+        upiId: setting?.onlinePaymentsEnabled ? setting?.upiId || null : null,
       },
       access: {
         allowed: access.allowed,
@@ -228,7 +229,12 @@ const plans = asyncHandler(async (req, res) => {
   ]);
   res.json({
     success: true,
-    data: { workout: workout || null, diet: diet || null, measurements, goal: member.fitness },
+    data: {
+      workout: workout || null,
+      diet: diet || null,
+      measurements,
+      goal: member.fitness,
+    },
   });
 });
 
@@ -313,7 +319,7 @@ const sessions = asyncHandler(async (req, res) => {
     classes.buildSessions(req),
     classCover(member._id),
     Setting.findOne({ tenantId: member.tenantId })
-      .select("onlinePaymentsEnabled")
+      .select("onlinePaymentsEnabled upiId")
       .lean(),
   ]);
   for (const x of out) {
@@ -325,13 +331,13 @@ const sessions = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     count: out.length,
-    onlinePayments: !!s?.onlinePaymentsEnabled,
+    onlinePayments: !!(s?.onlinePaymentsEnabled && s?.upiId),
     data: out,
   });
 });
 
-// Pay the drop-in fee for one session with the gym's own Razorpay, then book it (see classPayVerify).
-const classPayOrder = asyncHandler(async (req, res) => {
+// Drop-in class with a fee: book it and raise an unpaid invoice; the member pays it by UPI (or at the desk).
+const classBookPaid = asyncHandler(async (req, res) => {
   const member = await mine(req);
   const when = new Date(req.body.sessionDate);
   const cls = await GymClass.findOne({ _id: req.body.classId, isActive: true });
@@ -348,70 +354,6 @@ const classPayOrder = asyncHandler(async (req, res) => {
       409,
       "This class is already included in your plan, just book it",
     );
-  const creds = await pay.getCreds(member.tenantId);
-  const order = await pay.api.createOrder(creds, {
-    amount: Math.round(cls.dropInPrice * 100),
-    currency: "INR",
-    receipt: `CLS${Date.now()}`.slice(0, 40),
-    notes: {
-      kind: "class",
-      classId: String(cls._id),
-      memberId: String(member._id),
-      sessionDate: when.toISOString(),
-    },
-  });
-  res.json({
-    success: true,
-    data: {
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency || "INR",
-      key: creds.keyId,
-      description: `${cls.name} — drop-in`,
-      name: member.name,
-      phone: member.phone,
-      email: member.email,
-    },
-  });
-});
-
-const classPayVerify = asyncHandler(async (req, res) => {
-  const member = await mine(req);
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-  if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature)
-    throw fail(400, "Missing payment details");
-  const creds = await pay.getCreds(member.tenantId);
-  if (
-    !pay.verifySignature(
-      creds.keySecret,
-      razorpayOrderId,
-      razorpayPaymentId,
-      razorpaySignature,
-    )
-  )
-    throw fail(400, "Payment signature is invalid");
-  const p = await pay.api.fetchPayment(creds, razorpayPaymentId);
-  if (
-    !p ||
-    p.order_id !== razorpayOrderId ||
-    !["captured", "authorized"].includes(p.status)
-  )
-    throw fail(400, "Payment was not completed");
-  const n = p.notes || {};
-  if (n.kind !== "class" || String(n.memberId) !== String(member._id))
-    throw fail(400, "Payment does not belong to this booking");
-  const dup = await ClassBooking.findOne({ paymentId: razorpayPaymentId });
-  if (dup)
-    return res.json({
-      success: true,
-      data: dup,
-      waitlisted: dup.status === "waitlisted",
-    });
-  const cls = await GymClass.findById(n.classId);
-  if (!cls) throw fail(404, "Class not found");
-  if (Math.round(cls.dropInPrice * 100) !== Number(p.amount))
-    throw fail(400, "Paid amount does not match the class fee");
-  const when = new Date(n.sessionDate);
   const invoice = await createInvoice({
     tenantId: member.tenantId,
     branchId: cls.branchId,
@@ -425,23 +367,23 @@ const classPayVerify = asyncHandler(async (req, res) => {
         gstPercent: 0,
       },
     ],
-    payFull: true,
-    method: "online",
-    reference: razorpayPaymentId,
+    payNow: 0,
     userId: member.userId,
-    idempotencyKey: `rzp-class:${razorpayPaymentId}`,
+    idempotencyKey: req.body.idempotencyKey,
   });
   const booking = await classes.placeBooking(cls, member._id, when, {
-    paymentId: razorpayPaymentId,
     invoiceId: invoice._id,
   });
-  res
-    .status(201)
-    .json({
-      success: true,
-      data: booking,
-      waitlisted: booking.status === "waitlisted",
-    });
+  const upi = await links.upiOf(member.tenantId);
+  res.status(201).json({
+    success: true,
+    data: booking,
+    invoice,
+    upiUri: upi
+      ? links.upiUri(upi, cls.dropInPrice, `Invoice ${invoice.invoiceNumber}`)
+      : null,
+    waitlisted: booking.status === "waitlisted",
+  });
 });
 
 const book = asyncHandler(async (req, res, next) => {
@@ -668,7 +610,8 @@ const renewPlan = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: { membership, invoice } });
 });
 
-const createPayOrder = asyncHandler(async (req, res) => {
+// UPI pay details for one of the member's unpaid invoices. Staff mark it paid once the money lands.
+const payInfo = asyncHandler(async (req, res) => {
   const member = await mine(req);
   const inv = await Invoice.findOne({
     _id: req.params.id,
@@ -676,80 +619,20 @@ const createPayOrder = asyncHandler(async (req, res) => {
     status: { $in: ["pending", "partial"] },
   });
   if (!inv) throw fail(404, "Nothing to pay on this invoice");
-  const balance = r2(inv.totalAmount - inv.paidAmount);
-  const amount =
-    req.body.amount === undefined ? balance : r2(Number(req.body.amount));
-  if (!(amount >= 1) || amount > balance + 0.005)
-    throw fail(400, `Enter an amount between ₹1 and ₹${balance}`);
-  const creds = await pay.getCreds(member.tenantId);
-  const order = await pay.api.createOrder(creds, {
-    amount: Math.round(amount * 100),
-    currency: "INR",
-    receipt: inv.invoiceNumber.slice(0, 40),
-    notes: { invoiceId: String(inv._id), memberId: String(member._id) },
-  });
+  const upi = await links.upiOf(member.tenantId);
+  if (!upi)
+    throw fail(400, "Online payment is not set up for this gym. Please pay at the front desk.");
+  const amount = r2(inv.totalAmount - inv.paidAmount);
   res.json({
     success: true,
     data: {
-      orderId: order.id,
-      amount: order.amount,
-      currency: order.currency || "INR",
-      key: creds.keyId,
+      upiId: upi.vpa,
+      payeeName: upi.name,
+      amount,
       invoiceNumber: inv.invoiceNumber,
-      name: member.name,
-      phone: member.phone,
-      email: member.email,
+      upiUri: links.upiUri(upi, amount, `Invoice ${inv.invoiceNumber}`),
     },
   });
-});
-
-// Signature check + server-side fetch of the payment, so the amount can't be forged by the browser.
-const verifyPayment = asyncHandler(async (req, res) => {
-  const member = await mine(req);
-  const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = req.body;
-  if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature)
-    throw fail(400, "Missing payment details");
-  const inv = await Invoice.findOne({
-    _id: req.params.id,
-    memberId: member._id,
-  });
-  if (!inv) throw fail(404, "Invoice not found");
-  const creds = await pay.getCreds(member.tenantId);
-  if (
-    !pay.verifySignature(
-      creds.keySecret,
-      razorpayOrderId,
-      razorpayPaymentId,
-      razorpaySignature,
-    )
-  )
-    throw fail(400, "Payment signature is invalid");
-  const p = await pay.api.fetchPayment(creds, razorpayPaymentId);
-  if (
-    !p ||
-    p.order_id !== razorpayOrderId ||
-    !["captured", "authorized"].includes(p.status)
-  )
-    throw fail(400, "Payment was not completed");
-  if (p.notes?.invoiceId && String(p.notes.invoiceId) !== String(inv._id))
-    throw fail(400, "Payment belongs to a different invoice");
-  const updated = await recordPayment(member.tenantId, inv._id, {
-    amount: p.amount / 100,
-    method: "online",
-    reference: razorpayPaymentId,
-    idempotencyKey: `rzp:${razorpayPaymentId}`,
-    userId: req.user._id,
-    note: "Paid online from member portal",
-  });
-  logActivity({
-    user: req.user,
-    action: "PAYMENT",
-    module: "Invoice",
-    description: `${member.name} paid ₹${p.amount / 100} online on ${updated.invoiceNumber}`,
-    targetId: updated._id,
-    ip: req.ip,
-  });
-  res.json({ success: true, data: updated });
 });
 
 module.exports = {
@@ -763,12 +646,10 @@ module.exports = {
   myBookings,
   sessions,
   book,
-  classPayOrder,
-  classPayVerify,
+  classBookPaid,
   cancelBooking,
   announcements,
-  createPayOrder,
-  verifyPayment,
+  payInfo,
   changeOptions,
   changePlan,
   renewOptions,

@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -311,86 +312,96 @@ export default function MembersPage() {
 
   return (
     <AppLayout title="Members">
-      <Toolbar
-        right={
-          <>
-            <ExportImport
-              name="members"
-              fetchRows={async () =>
-                (await gym.members.list({ ...params, page: 1, limit: 5000 }))
-                  .data
-              }
-              cols={[
-                { header: "Member ID", value: (m: any) => m.memberCode },
-                { header: "Name", value: (m: any) => m.name },
-                { header: "Phone", value: (m: any) => m.phone },
-                { header: "Email", value: (m: any) => m.email },
-                { header: "Gender", value: (m: any) => m.gender },
-                { header: "DOB", value: (m: any) => toInputDate(m.dob) },
-                { header: "Goal", value: (m: any) => m.fitness?.goal },
-                { header: "Source", value: (m: any) => m.source },
-                {
-                  header: "Plan",
-                  value: (m: any) => m.currentMembership?.planName,
-                },
-                {
-                  header: "Plan status",
-                  value: (m: any) => m.currentMembership?.status,
-                },
-                {
-                  header: "Valid till",
-                  value: (m: any) => toInputDate(m.currentMembership?.endDate),
-                },
-                {
-                  header: "Dues",
-                  value: (m: any) => m.currentMembership?.due || 0,
-                },
-                { header: "Status", value: (m: any) => m.status },
-              ]}
-              importTemplate={{
-                headers: [
-                  "Name",
-                  "Phone",
-                  "Email",
-                  "Gender",
-                  "DOB",
-                  "City",
-                  "Goal",
-                  "Source",
-                ],
-                example: [
-                  "Rahul Sharma",
-                  "9876543210",
-                  "rahul@example.com",
-                  "male",
-                  "1995-04-21",
-                  "Patna",
-                  "weight_loss",
-                  "walk_in",
-                ],
-              }}
-              onImportRow={(r) => {
-                const name = String(r.Name || "").trim();
-                const phone = String(r.Phone || "").trim();
-                if (!name || !phone)
-                  throw new Error("Name and Phone are required");
-                return gym.members.create({
-                  name,
-                  phone,
-                  email: r.Email || undefined,
-                  gender: String(r.Gender || "male").toLowerCase(),
-                  dob: r.DOB ? new Date(r.DOB).toISOString() : undefined,
-                  city: r.City || undefined,
-                  fitness: { goal: r.Goal || undefined },
-                  source: r.Source || "walk_in",
-                });
-              }}
-              onImported={() => qc.invalidateQueries({ queryKey: ["members"] })}
-              add={can("Members", "create") ? { label: "Add member", onClick: openNew } : undefined}
-            />
-          </>
-        }
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h1 className="font-display font-bold text-2xl text-black">Members</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExportImport
+            name="members"
+            fetchRows={() =>
+              fetchAllPages((pg) => gym.members.list({ ...params, ...pg }))
+            }
+            cols={[
+              { header: "Member ID", value: (m: any) => m.memberCode },
+              { header: "Name", value: (m: any) => m.name },
+              { header: "Phone", value: (m: any) => m.phone },
+              { header: "Email", value: (m: any) => m.email },
+              { header: "Gender", value: (m: any) => m.gender },
+              { header: "DOB", value: (m: any) => toInputDate(m.dob) },
+              { header: "Goal", value: (m: any) => m.fitness?.goal },
+              { header: "Source", value: (m: any) => m.source },
+              {
+                header: "Plan",
+                value: (m: any) => m.currentMembership?.planName,
+              },
+              {
+                header: "Plan status",
+                value: (m: any) => m.currentMembership?.status,
+              },
+              {
+                header: "Valid till",
+                value: (m: any) => toInputDate(m.currentMembership?.endDate),
+              },
+              {
+                header: "Dues",
+                value: (m: any) => m.currentMembership?.due || 0,
+              },
+              { header: "Status", value: (m: any) => m.status },
+            ]}
+            importTemplate={{
+              headers: [
+                "Name",
+                "Phone",
+                "Email",
+                "Gender",
+                "DOB",
+                "City",
+                "Goal",
+                "Source",
+              ],
+              example: [
+                "Rahul Sharma",
+                "9876543210",
+                "rahul@example.com",
+                "male",
+                "1995-04-21",
+                "Patna",
+                "weight_loss",
+                "walk_in",
+              ],
+            }}
+            onImportRow={(r) => {
+              const name = String(r.Name || "").trim();
+              const phone = String(r.Phone || "").trim();
+              if (!name || !phone)
+                throw new Error("Name and Phone are required");
+              return gym.members.create({
+                name,
+                phone,
+                email: r.Email || undefined,
+                gender: String(r.Gender || "male").toLowerCase(),
+                dob: r.DOB ? new Date(r.DOB).toISOString() : undefined,
+                city: r.City || undefined,
+                fitness: { goal: r.Goal || undefined },
+                source: r.Source || "walk_in",
+              });
+            }}
+            onImported={() => qc.invalidateQueries({ queryKey: ["members"] })}
+            add={
+              can("Members", "create")
+                ? { label: "Add member", onClick: openNew }
+                : undefined
+            }
+          />
+        </div>
+      </div>
+
+      <p className="text-xs font-bold text-muted-foreground mb-3">
+        {data?.total ?? members.length} members
+        {expiringSoon ? ` · ${expiringSoon} expiring this week` : ""}
+        {withDues ? ` · ${withDues} with dues` : ""}
+        {lapsed ? ` · ${lapsed} without active plan` : ""}
+      </p>
+      <Toolbar>
         <SearchBox
           value={search}
           onChange={(v) => {
@@ -443,138 +454,271 @@ export default function MembersPage() {
         </select>
       </Toolbar>
 
-      <DataTable
-        head={[
-          "Member ID",
-          "Member",
-          "Contact",
-          "Plan",
-          "Plan status",
-          "Valid till",
-          "Dues",
-          "Status",
-          "Actions",
-        ]}
-        loading={isLoading}
-        empty={members.length === 0}
-      >
-        {members.map((m, i) => {
+      {/* Mobile cards */}
+      <div className="grid grid-cols-1 gap-3 sm:hidden">
+        {!isLoading && members.length === 0 && (
+          <div className="border-2 border-black bg-white p-12 flex flex-col items-center">
+            <Users className="w-12 h-12 text-muted-foreground/30 mb-3" />
+            <p className="font-bold">No members found</p>
+          </div>
+        )}
+        {members.map((m) => {
           const c = m.currentMembership;
           const left = c ? daysFromNow(c.endDate) : null;
           return (
-            <Tr key={m._id} i={i} onClick={() => navigate(`/members/${m._id}`)}>
-              <Td className="text-xs font-bold whitespace-nowrap">
-                {m.memberCode}
-              </Td>
-              <Td>
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 border border-black bg-[#024BAB] text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden rounded-full">
-                    {m.photo ? (
-                      <img
-                        src={m.photo}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      m.name[0]?.toUpperCase()
-                    )}
-                  </div>
-                  <p className="font-bold truncate">{m.name}</p>
+            <div
+              key={m._id}
+              className="border-2 border-black bg-white p-4 active:bg-[#024BAB]/5"
+              onClick={() => navigate(`/members/${m._id}`)}
+            >
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-11 h-11 border-2 border-black shrink-0 overflow-hidden bg-[#024BAB] flex items-center justify-center text-sm font-bold text-white rounded-full">
+                  {m.photo ? (
+                    <img
+                      src={m.photo}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    m.name[0]?.toUpperCase()
+                  )}
                 </div>
-              </Td>
-              <Td>
-                <p className="font-medium">{m.phone}</p>
-                <p className="text-xs text-black/50">{m.email}</p>
-              </Td>
-              <Td className="font-medium">
-                {c ? (
-                  c.planName
-                ) : (
-                  <span className="text-black/30">No plan</span>
-                )}
-              </Td>
-              <Td>{c ? <Pill value={c.status} /> : "—"}</Td>
-              <Td className="text-xs">
-                {c ? (
-                  <div>
-                    <p className="font-medium">{fmtDate(c.endDate)}</p>
-                    <p
-                      className={
-                        left! < 0
-                          ? "font-bold text-red-600"
-                          : left! <= 7
-                            ? "font-bold text-[#FA731C]"
-                            : "text-black/50"
-                      }
-                    >
-                      {left! < 0 ? `${-left!}d ago` : `${left}d left`}
-                    </p>
-                  </div>
-                ) : (
-                  "—"
-                )}
-              </Td>
-              <Td className="text-xs">
-                {c?.due > 0 ? (
-                  <span className="font-bold text-red-600">{inr(c.due)}</span>
-                ) : (
-                  <span className="text-black/30">—</span>
-                )}
-              </Td>
-              <Td>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-black truncate">{m.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {m.memberCode}
+                  </p>
+                </div>
                 <Pill value={m.status} />
-              </Td>
-              <Td>
-                <RowActions>
-                  <ActionButton
-                    label="Open profile"
-                    icon={Eye}
-                    to={`/members/${m._id}`}
-                  />
-                  {can("Memberships", "create") && (
-                    <ActionButton
-                      label={c ? "Renew / sell plan" : "Sell membership"}
-                      icon={ShoppingBag}
-                      onClick={() => setSell(m)}
-                    />
-                  )}
-                  <ActionButton
-                    label="Print ID card"
-                    icon={IdCard}
-                    onClick={() => setIdPrint([m])}
-                  />
-                  <ActionButton
-                    label="WhatsApp"
-                    icon={WhatsAppIcon}
-                    onClick={() =>
-                      window.open(wa(m.phone, `Hi ${m.name}, `), "_blank")
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
+                <div className="truncate">
+                  <span className="text-muted-foreground">Plan: </span>
+                  <span className="font-bold">{c?.planName || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Phone: </span>
+                  <span className="font-bold">{m.phone}</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div className="bg-[#F8FAFF] border border-black/10 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                    Valid till
+                  </p>
+                  <p
+                    className={
+                      "text-sm font-bold " +
+                      (left == null
+                        ? "text-muted-foreground"
+                        : left < 0
+                          ? "text-red-600"
+                          : left <= 7
+                            ? "text-[#FA731C]"
+                            : "text-[#00C48C]")
                     }
-                  />
-                  {can("Members", "update") && (
-                    <ActionButton
-                      label="Edit"
-                      icon={Pencil}
-                      onClick={() => openEdit(m)}
-                    />
-                  )}
-                  {can("Members", "delete") && (
-                    <ActionButton
-                      label="Delete"
-                      icon={Trash2}
-                      tone="danger"
-                      onClick={() => removeMember(m)}
-                    />
-                  )}
-                </RowActions>
-              </Td>
-            </Tr>
+                  >
+                    {c
+                      ? `${fmtDate(c.endDate)} · ${left! < 0 ? `${-left!}d ago` : `${left}d`}`
+                      : "—"}
+                  </p>
+                </div>
+                <div className="bg-[#F8FAFF] border border-black/10 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                    Dues
+                  </p>
+                  <p
+                    className={
+                      "text-sm font-bold " +
+                      (c?.due > 0 ? "text-[#EF4444]" : "text-muted-foreground")
+                    }
+                  >
+                    {c?.due > 0 ? inr(c.due) : "—"}
+                  </p>
+                </div>
+              </div>
+              <div
+                className="flex items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  onClick={() => navigate(`/members/${m._id}`)}
+                  className="flex-1 flex items-center justify-center gap-1.5 border-2 border-black py-2 text-xs font-bold bg-white"
+                >
+                  <Eye className="w-3.5 h-3.5" /> View
+                </button>
+                {can("Memberships", "create") && (
+                  <button
+                    onClick={() => setSell(m)}
+                    className="flex-1 flex items-center justify-center gap-1.5 border-2 border-black py-2 text-xs font-bold bg-[#024BAB] text-white"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />{" "}
+                    {c ? "Renew" : "Sell"}
+                  </button>
+                )}
+                <button
+                  onClick={() => setIdPrint([m])}
+                  className="p-2 border-2 border-black bg-white"
+                  title="Print ID card"
+                >
+                  <IdCard className="w-3.5 h-3.5 text-[#024BAB]" />
+                </button>
+                {can("Members", "delete") && (
+                  <button
+                    onClick={() => removeMember(m)}
+                    className="p-2 border-2 border-black bg-white"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                  </button>
+                )}
+              </div>
+            </div>
           );
         })}
-      </DataTable>
+      </div>
+
+      <div className="hidden sm:block">
+        <DataTable
+          head={[
+            "Member ID",
+            "Member",
+            "Contact",
+            "Plan",
+            "Plan status",
+            "Valid till",
+            "Dues",
+            "Status",
+            "Actions",
+          ]}
+          loading={isLoading}
+          empty={members.length === 0}
+        >
+          {members.map((m, i) => {
+            const c = m.currentMembership;
+            const left = c ? daysFromNow(c.endDate) : null;
+            return (
+              <Tr
+                key={m._id}
+                i={i}
+                onClick={() => navigate(`/members/${m._id}`)}
+              >
+                <Td className="text-xs font-bold whitespace-nowrap">
+                  {m.memberCode}
+                </Td>
+                <Td>
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 border border-black bg-[#024BAB] text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden rounded-full">
+                      {m.photo ? (
+                        <img
+                          src={m.photo}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        m.name[0]?.toUpperCase()
+                      )}
+                    </div>
+                    <p className="font-bold truncate">{m.name}</p>
+                  </div>
+                </Td>
+                <Td>
+                  <p className="font-medium">{m.phone}</p>
+                  <p className="text-xs text-black/50">{m.email}</p>
+                </Td>
+                <Td className="font-medium">
+                  {c ? (
+                    c.planName
+                  ) : (
+                    <span className="text-black/30">No plan</span>
+                  )}
+                </Td>
+                <Td>{c ? <Pill value={c.status} /> : "—"}</Td>
+                <Td className="text-xs">
+                  {c ? (
+                    <div>
+                      <p className="font-medium">{fmtDate(c.endDate)}</p>
+                      <p
+                        className={
+                          left! < 0
+                            ? "font-bold text-red-600"
+                            : left! <= 7
+                              ? "font-bold text-[#FA731C]"
+                              : "text-black/50"
+                        }
+                      >
+                        {left! < 0 ? `${-left!}d ago` : `${left}d left`}
+                      </p>
+                    </div>
+                  ) : (
+                    "—"
+                  )}
+                </Td>
+                <Td className="text-xs">
+                  {c?.due > 0 ? (
+                    <span className="font-bold text-red-600">{inr(c.due)}</span>
+                  ) : (
+                    <span className="text-black/30">—</span>
+                  )}
+                </Td>
+                <Td>
+                  <Pill value={m.status} />
+                </Td>
+                <Td>
+                  <RowActions>
+                    <ActionButton
+                      label="Open profile"
+                      icon={Eye}
+                      to={`/members/${m._id}`}
+                    />
+                    {can("Memberships", "create") && (
+                      <ActionButton
+                        label={c ? "Renew / sell plan" : "Sell membership"}
+                        icon={ShoppingBag}
+                        onClick={() => setSell(m)}
+                      />
+                    )}
+                    <ActionButton
+                      label="Print ID card"
+                      icon={IdCard}
+                      onClick={() => setIdPrint([m])}
+                    />
+                    <ActionButton
+                      label="WhatsApp"
+                      icon={WhatsAppIcon}
+                      onClick={() =>
+                        window.open(wa(m.phone, `Hi ${m.name}, `), "_blank")
+                      }
+                    />
+                    {can("Members", "update") && (
+                      <ActionButton
+                        label="Edit"
+                        icon={Pencil}
+                        onClick={() => openEdit(m)}
+                      />
+                    )}
+                    {can("Members", "delete") && (
+                      <ActionButton
+                        label="Delete"
+                        icon={Trash2}
+                        tone="danger"
+                        onClick={() => removeMember(m)}
+                      />
+                    )}
+                  </RowActions>
+                </Td>
+              </Tr>
+            );
+          })}
+        </DataTable>
+      </div>
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
 
       {idPrint && (
-        <PrintIdCardDialog employees={idPrint} onClose={() => setIdPrint(null)} />
+        <PrintIdCardDialog
+          employees={idPrint}
+          onClose={() => setIdPrint(null)}
+        />
       )}
 
       <SellMembershipModal

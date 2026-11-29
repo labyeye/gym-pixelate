@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Camera,
   Dumbbell,
+  Eye,
   IdCard,
   Loader2,
   Pencil,
@@ -38,7 +39,12 @@ import { MemberPicker } from "@/components/gym/pickers";
 import { PhotoUpload } from "@/components/gym/PhotoUpload";
 import { PrintIdCardDialog } from "@/components/idcard/PrintIdCardDialog";
 import { trainerAsCardPerson } from "@/lib/idCardLibrary";
-import AttendanceProfileFields, { emptyProfile, profileOf, saveProfile, type AttProfile } from "@/components/attendance/AttendanceProfileFields";
+import AttendanceProfileFields, {
+  emptyProfile,
+  profileOf,
+  saveProfile,
+  type AttProfile,
+} from "@/components/attendance/AttendanceProfileFields";
 
 const blank = {
   name: "",
@@ -211,16 +217,18 @@ export default function TrainersTeamPage() {
       setBusy(true);
       let savedId: string = edit === "new" ? "" : edit._id;
       if (edit === "new")
-        savedId = (await usersAPI.create({
-          name: f.name,
-          email: f.email,
-          password: f.password,
-          phone: f.phone,
-          role: "trainer",
-          avatar: f.avatar || undefined,
-          monthlySalary: num(f.monthlySalary),
-          trainerProfile,
-        })).data?._id;
+        savedId = (
+          await usersAPI.create({
+            name: f.name,
+            email: f.email,
+            password: f.password,
+            phone: f.phone,
+            role: "trainer",
+            avatar: f.avatar || undefined,
+            monthlySalary: num(f.monthlySalary),
+            trainerProfile,
+          })
+        ).data?._id;
       else
         await usersAPI.update(edit._id, {
           name: f.name,
@@ -267,113 +275,253 @@ export default function TrainersTeamPage() {
 
   return (
     <AppLayout title="Trainers">
-      <div className="flex justify-end mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h1 className="font-display font-bold text-2xl text-black">Trainers</h1>
         {can("Trainers", "create") && (
-          <Btn onClick={() => openEdit()}>
-            <Plus className="w-4 h-4" /> Add trainer
-          </Btn>
+          <button
+            onClick={() => openEdit()}
+            className="border-2 border-black bg-[#024BAB] text-white px-4 py-2 text-sm flex items-center gap-1.5 font-bold hover:bg-[#01368A] transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Add Trainer
+          </button>
         )}
       </div>
 
-      <DataTable
-        head={[
-          "Trainer",
-          "Specialisation",
-          "Shift",
-          "Clients",
-          "PT packages",
-          "PT rate",
-          "Commission",
-          "Status",
-          "Actions",
-        ]}
-        loading={isLoading}
-        empty={trainers.length === 0}
-      >
-        {trainers.map((t, i) => {
+      <p className="text-xs font-bold text-muted-foreground mb-3">
+        {trainers.length} trainers &middot;{" "}
+        {trainers.filter((t) => t.status === "active").length} active &middot;{" "}
+        {assignments.length} clients assigned
+      </p>
+
+      {/* Mobile cards */}
+      <div className="grid grid-cols-1 gap-3 sm:hidden">
+        {!isLoading && trainers.length === 0 && (
+          <div className="border-2 border-black bg-white p-12 flex flex-col items-center">
+            <Users className="w-12 h-12 text-muted-foreground/30 mb-3" />
+            <p className="font-bold">No trainers yet</p>
+          </div>
+        )}
+        {trainers.map((t) => {
           const c = clientsOf(t._id).length;
           const max = t.trainerProfile?.maxClients;
           return (
-            <Tr key={t._id} i={i} onClick={() => setOpen(t)}>
-              <Td>
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 border-2 border-black bg-[#024BAB] text-white flex items-center justify-center font-black overflow-hidden">
-                    {t.avatar ? (
-                      <img
-                        src={t.avatar}
-                        alt=""
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      t.name[0]
-                    )}
-                  </div>
-                  <div>
-                    <p className="font-black">{t.name}</p>
-                    <p className="text-xs text-black/50">
-                      {t.phone || t.email}
-                    </p>
-                  </div>
+            <div
+              key={t._id}
+              className="border-2 border-black bg-white p-4 active:bg-[#024BAB]/5"
+              onClick={() => setOpen(t)}
+            >
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-11 h-11 border-2 border-black shrink-0 overflow-hidden bg-[#024BAB] flex items-center justify-center text-sm font-bold text-white rounded-full">
+                  {t.avatar ? (
+                    <img
+                      src={t.avatar}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    t.name[0]?.toUpperCase()
+                  )}
                 </div>
-              </Td>
-              <Td className="text-xs font-bold">
-                {(t.trainerProfile?.specializations || []).join(", ") || "—"}
-              </Td>
-              <Td className="text-xs font-bold">
-                {t.trainerProfile?.shift || "�"}
-              </Td>
-              <Td className="font-black">
-                {c}
-                {max ? (
-                  <span className="text-black/40 font-bold"> / {max}</span>
-                ) : null}
-              </Td>
-              <Td className="font-bold">{ptOf(t._id).length}</Td>
-              <Td>
-                {t.trainerProfile?.ptRate ? inr(t.trainerProfile.ptRate) : "—"}
-              </Td>
-              <Td>
-                {t.trainerProfile?.commissionPercent != null
-                  ? `${t.trainerProfile.commissionPercent}%`
-                  : "—"}
-              </Td>
-              <Td>
+                <div className="flex-1 min-w-0">
+                  <p className="font-bold text-black truncate">{t.name}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {t.phone || t.email}
+                  </p>
+                </div>
                 <Pill value={t.status} />
-              </Td>
-              <Td>
-                <RowActions>
-                  {can("Trainers", "create") && (
-                    <ActionButton
-                      label="Assign client"
-                      icon={UserPlus}
-                      tone="primary"
-                      onClick={() => {
-                        setAssign(t);
-                        setMember(null);
-                      }}
-                    />
-                  )}
-                  <ActionButton
-                    label="Print ID card"
-                    icon={IdCard}
-                    onClick={() => setIdPrint([trainerAsCardPerson(t)])}
-                  />
-                  {can("Trainers", "update") && (
-                    <ActionButton
-                      label="Edit profile"
-                      icon={Pencil}
-                      onClick={() => openEdit(t)}
-                    />
-                  )}
-                </RowActions>
-              </Td>
-            </Tr>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs mb-3">
+                <div className="col-span-2 truncate">
+                  <span className="text-muted-foreground">
+                    Specialisation:{" "}
+                  </span>
+                  <span className="font-bold">
+                    {(t.trainerProfile?.specializations || []).join(", ") ||
+                      "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Shift: </span>
+                  <span className="font-bold">
+                    {t.trainerProfile?.shift || "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">PT packages: </span>
+                  <span className="font-bold">{ptOf(t._id).length}</span>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <div className="bg-[#F8FAFF] border border-black/10 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                    Clients
+                  </p>
+                  <p className="text-sm font-bold">
+                    {c}
+                    {max ? ` / ${max}` : ""}
+                  </p>
+                </div>
+                <div className="bg-[#F8FAFF] border border-black/10 px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase text-muted-foreground">
+                    PT rate
+                  </p>
+                  <p className="text-sm font-bold">
+                    {t.trainerProfile?.ptRate
+                      ? inr(t.trainerProfile.ptRate)
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+              <div
+                className="flex items-center gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  onClick={() => setOpen(t)}
+                  className="flex-1 flex items-center justify-center gap-1.5 border-2 border-black py-2 text-xs font-bold bg-white"
+                >
+                  <Eye className="w-3.5 h-3.5" /> View
+                </button>
+                {can("Trainers", "update") && (
+                  <button
+                    onClick={() => openEdit(t)}
+                    className="flex-1 flex items-center justify-center gap-1.5 border-2 border-black py-2 text-xs font-bold bg-[#024BAB] text-white"
+                  >
+                    <Pencil className="w-3.5 h-3.5" /> Edit
+                  </button>
+                )}
+                {can("Trainers", "create") && (
+                  <button
+                    onClick={() => {
+                      setAssign(t);
+                      setMember(null);
+                    }}
+                    className="p-2 border-2 border-black bg-white"
+                    title="Assign client"
+                  >
+                    <UserPlus className="w-3.5 h-3.5 text-[#024BAB]" />
+                  </button>
+                )}
+                <button
+                  onClick={() => setIdPrint([trainerAsCardPerson(t)])}
+                  className="p-2 border-2 border-black bg-white"
+                  title="Print ID card"
+                >
+                  <IdCard className="w-3.5 h-3.5 text-[#024BAB]" />
+                </button>
+              </div>
+            </div>
           );
         })}
-      </DataTable>
+      </div>
+
+      <div className="hidden sm:block">
+        <DataTable
+          head={[
+            "Trainer",
+            "Specialisation",
+            "Shift",
+            "Clients",
+            "PT packages",
+            "PT rate",
+            "Commission",
+            "Status",
+            "Actions",
+          ]}
+          loading={isLoading}
+          empty={trainers.length === 0}
+        >
+          {trainers.map((t, i) => {
+            const c = clientsOf(t._id).length;
+            const max = t.trainerProfile?.maxClients;
+            return (
+              <Tr key={t._id} i={i} onClick={() => setOpen(t)}>
+                <Td>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 border border-black bg-[#024BAB] text-white flex items-center justify-center text-xs font-bold overflow-hidden rounded-full shrink-0">
+                      {t.avatar ? (
+                        <img
+                          src={t.avatar}
+                          alt=""
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        t.name[0]?.toUpperCase()
+                      )}
+                    </div>
+                    <div>
+                      <p className="font-bold">{t.name}</p>
+                      <p className="text-xs text-black/50">
+                        {t.phone || t.email}
+                      </p>
+                    </div>
+                  </div>
+                </Td>
+                <Td className="text-xs font-bold">
+                  {(t.trainerProfile?.specializations || []).join(", ") || "—"}
+                </Td>
+                <Td className="text-xs font-bold">
+                  {t.trainerProfile?.shift || "—"}
+                </Td>
+                <Td className="font-black">
+                  {c}
+                  {max ? (
+                    <span className="text-black/40 font-bold"> / {max}</span>
+                  ) : null}
+                </Td>
+                <Td className="font-bold">{ptOf(t._id).length}</Td>
+                <Td>
+                  {t.trainerProfile?.ptRate
+                    ? inr(t.trainerProfile.ptRate)
+                    : "—"}
+                </Td>
+                <Td>
+                  {t.trainerProfile?.commissionPercent != null
+                    ? `${t.trainerProfile.commissionPercent}%`
+                    : "—"}
+                </Td>
+                <Td>
+                  <Pill value={t.status} />
+                </Td>
+                <Td>
+                  <RowActions>
+                    {can("Trainers", "create") && (
+                      <ActionButton
+                        label="Assign client"
+                        icon={UserPlus}
+                        tone="primary"
+                        onClick={() => {
+                          setAssign(t);
+                          setMember(null);
+                        }}
+                      />
+                    )}
+                    <ActionButton
+                      label="Print ID card"
+                      icon={IdCard}
+                      onClick={() => setIdPrint([trainerAsCardPerson(t)])}
+                    />
+                    {can("Trainers", "update") && (
+                      <ActionButton
+                        label="Edit profile"
+                        icon={Pencil}
+                        onClick={() => openEdit(t)}
+                      />
+                    )}
+                  </RowActions>
+                </Td>
+              </Tr>
+            );
+          })}
+        </DataTable>
+      </div>
 
       {idPrint && (
-        <PrintIdCardDialog kind="trainer" employees={idPrint} onClose={() => setIdPrint(null)} />
+        <PrintIdCardDialog
+          kind="trainer"
+          employees={idPrint}
+          onClose={() => setIdPrint(null)}
+        />
       )}
 
       <Modal
@@ -702,7 +850,11 @@ export default function TrainersTeamPage() {
         )}
 
         {ftab === 4 && (
-          <AttendanceProfileFields value={att} onChange={setAtt} personId={edit !== "new" && edit ? edit._id : undefined} />
+          <AttendanceProfileFields
+            value={att}
+            onChange={setAtt}
+            personId={edit !== "new" && edit ? edit._id : undefined}
+          />
         )}
         {ftab === 3 && (
           <div className="grid sm:grid-cols-2 gap-4">

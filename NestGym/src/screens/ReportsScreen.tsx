@@ -367,16 +367,16 @@ export default function ReportsScreen() {
                           r.daysLeft < 0
                             ? C.danger
                             : r.daysLeft <= 3
-                            ? C.secondary
-                            : C.black,
+                              ? C.secondary
+                              : C.black,
                       },
                     ]}
                   >
                     {r.daysLeft < 0
                       ? `lapsed ${-r.daysLeft}d`
                       : r.daysLeft === 0
-                      ? 'today'
-                      : `${r.daysLeft}d`}
+                        ? 'today'
+                        : `${r.daysLeft}d`}
                   </Text>
                 </View>
                 {r.due > 0 && <Row k="Due" v={inr(r.due)} color={C.danger} />}

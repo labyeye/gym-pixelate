@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Upload, Loader2, FileSpreadsheet, FileText, Plus, ChevronDown } from "lucide-react";
+import {
+  Download,
+  Upload,
+  Loader2,
+  FileSpreadsheet,
+  FileText,
+  Plus,
+  ChevronDown,
+} from "lucide-react";
 import { Modal } from "@/components/gym/kit";
 import { downloadSheet, readRows } from "@/lib/spreadsheet";
 import { exportTablePdf } from "@/lib/exportPdf";
@@ -36,24 +44,38 @@ export function ExportImport<T>(p: Props<T>) {
   const [importOpen, setImportOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const h = (e: MouseEvent) =>
-      !menu.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, []);
+
+  // columns left out of the export, remembered per list (same idea as ReportActions)
+  const storeKey = `nestgym-export-cols:${p.name}`;
+  const [hidden, setHidden] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storeKey) || "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(
+    () => localStorage.setItem(storeKey, JSON.stringify(hidden)),
+    [storeKey, hidden],
+  );
+  const [fmt, setFmt] = useState<"xlsx" | "csv" | "pdf">("xlsx");
+  const cols = p.cols.filter((c) => !hidden.includes(c.header));
+  const toggleCol = (h: string) =>
+    setHidden((x) => (x.includes(h) ? x.filter((y) => y !== h) : [...x, h]));
 
   const doExport = async (ext: "xlsx" | "csv" | "pdf") => {
+    if (!cols.length) return notify.error("Pick at least one column");
     setOpen(false);
     try {
       setBusy("export");
       const rows = p.fetchRows ? await p.fetchRows() : p.rows || [];
+      if (!rows.length) return notify.error("Nothing to export");
       const aoa = [
-        p.cols.map((c) => c.header),
-        ...rows.map((r) => p.cols.map((c) => c.value(r) ?? "")),
+        cols.map((c) => c.header),
+        ...rows.map((r) => cols.map((c) => c.value(r) ?? "")),
       ];
-      if (ext === "pdf") exportTablePdf(p.name, aoa[0] as string[], aoa.slice(1) as any);
+      if (ext === "pdf")
+        exportTablePdf(p.name, aoa[0] as string[], aoa.slice(1) as any);
       else await downloadSheet(`${p.name}_${stamp()}`, aoa, ext, p.name);
     } catch (e: any) {
       notify.error("Export failed", e.message);
@@ -109,12 +131,12 @@ export function ExportImport<T>(p: Props<T>) {
     "w-full px-3 py-2 text-xs font-medium uppercase tracking-wider text-left cursor-pointer hover:bg-muted/50";
   return (
     <>
-      <div className="relative" ref={menu}>
+      <div className="relative">
         <button
           type="button"
           className={btn}
           disabled={!!busy}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen(true)}
         >
           {busy ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -123,22 +145,89 @@ export function ExportImport<T>(p: Props<T>) {
           )}{" "}
           Export <ChevronDown className="w-3.5 h-3.5" />
         </button>
-        {open && (
-          <div
-            className="absolute left-0 mt-1 w-48 bg-white border-2 border-black z-30"
-          >
-            <button className={`${item} flex items-center gap-2 text-emerald-700`} onClick={() => doExport("xlsx")}>
-              <FileSpreadsheet className="w-3.5 h-3.5" /> Excel (.xlsx)
-            </button>
-            <button className={`${item} flex items-center gap-2 text-[#EF4444]`} onClick={() => doExport("pdf")}>
-              <FileText className="w-3.5 h-3.5" /> PDF
-            </button>
-            <button className={`${item} flex items-center gap-2 text-blue-700`} onClick={() => doExport("csv")}>
-              <FileText className="w-3.5 h-3.5" /> CSV
-            </button>
-          </div>
-        )}
       </div>
+      <Modal
+        open={open}
+        title={`Export ${p.name}`}
+        subtitle="Choose a format and the columns to include"
+        onClose={() => setOpen(false)}
+        footer={
+          <button
+            type="button"
+            className="px-4 py-2 bg-[#024BAB] text-white text-sm font-bold border-2 border-black disabled:opacity-50"
+            disabled={!cols.length}
+            onClick={() => doExport(fmt)}
+          >
+            Export {cols.length} column{cols.length === 1 ? "" : "s"}
+          </button>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-2" role="radiogroup">
+            {(
+              [
+                ["xlsx", "Excel", FileSpreadsheet, "text-emerald-700"],
+                ["pdf", "PDF", FileText, "text-[#EF4444]"],
+                ["csv", "CSV", FileText, "text-blue-700"],
+              ] as const
+            ).map(([id, label, Icon, color]) => (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={fmt === id}
+                onClick={() => setFmt(id)}
+                className={cn(
+                  "flex items-center justify-center gap-2 py-3 border-2 border-black text-sm font-bold bg-white",
+                  color,
+                  fmt === id
+                    ? "border-r-[4px] border-b-[4px] ring-2 ring-[#024BAB]"
+                    : "opacity-70",
+                )}
+              >
+                <Icon className="w-4 h-4" /> {label}
+              </button>
+            ))}
+          </div>
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs font-black uppercase tracking-widest">
+                Columns ({cols.length}/{p.cols.length})
+              </p>
+              <div className="flex gap-3 text-xs font-bold">
+                <button className="underline" onClick={() => setHidden([])}>
+                  Select all
+                </button>
+                <button
+                  className="underline"
+                  onClick={() => setHidden(p.cols.map((c) => c.header))}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 max-h-72 overflow-y-auto border-2 border-black p-3">
+              {p.cols.map((c) => (
+                <label
+                  key={c.header}
+                  className="flex items-center gap-2 text-sm cursor-pointer"
+                >
+                  <input
+                    type="checkbox"
+                    checked={!hidden.includes(c.header)}
+                    onChange={() => toggleCol(c.header)}
+                  />
+                  {c.header}
+                </label>
+              ))}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-2">
+              Exports everything matching your current filters. Your column
+              choice is remembered for next time.
+            </p>
+          </div>
+        </div>
+      </Modal>
       {p.onImportRow && (
         <>
           {!p.add && (

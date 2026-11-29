@@ -1,5 +1,6 @@
+import { fetchAllPages } from '../../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
 import { gym } from '../../api/gym';
 import { isManager, useAuth } from '../../contexts/AuthContext';
@@ -33,7 +34,14 @@ import {
   Layers as StatLayers,
 } from 'lucide-react-native';
 import ExportSheet, { ExportSpec } from '../../components/ExportSheet';
+import CompactRow, {
+  TableFoot,
+  TableHead,
+} from '../../components/DetailsReveal';
+import { Avatar } from '../../components/PhotoPicker';
+import { MiniStat, MiniStatRow, Rise } from '../../components/ui';
 import { Download as ExportIcon } from 'lucide-react-native';
+import { showAlert } from '../../components/AppAlert';
 
 /* ------------------------------------------------------------------ group classes */
 const CATS = [
@@ -101,13 +109,31 @@ export function ClassesScreen() {
   );
 
   const sessions: any[] = useMemo(() => sess.data?.data || [], [sess.data]);
+  const [q, setQ] = useState('');
+  const ql = q.trim().toLowerCase();
+  const hit = (...v: any[]) =>
+    !ql ||
+    v.some(x =>
+      String(x || '')
+        .toLowerCase()
+        .includes(ql),
+    );
+  const classRows: any[] = (classes.data?.data || []).filter((c: any) =>
+    hit(c.name, c.category, c.trainerId?.name, c.room),
+  );
   const byDay = useMemo(
     () =>
-      sessions.reduce((m: Record<string, any[]>, s) => {
-        (m[dayKey(s.sessionDate)] ||= []).push(s);
-        return m;
-      }, {} as Record<string, any[]>),
-    [sessions],
+      sessions
+        .filter(s => hit(s.name, s.category, s.trainer, s.room))
+        .reduce(
+          (m: Record<string, any[]>, s) => {
+            (m[dayKey(s.sessionDate)] ||= []).push(s);
+            return m;
+          },
+          {} as Record<string, any[]>,
+        ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sessions, ql],
   );
   const reload = () => {
     sess.reload();
@@ -209,7 +235,7 @@ export function ClassesScreen() {
     }
   };
   const del = (c: any) =>
-    Alert.alert(`Delete ${c.name}?`, 'This cannot be undone.', [
+    showAlert(`Delete ${c.name}?`, 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -221,6 +247,11 @@ export function ClassesScreen() {
   return (
     <Screen
       title="Group Classes"
+      search={{
+        value: q,
+        onChange: setQ,
+        placeholder: 'Class, trainer or room…',
+      }}
       refreshing={sess.loading && !!sess.data}
       onRefresh={reload}
       right={
@@ -234,37 +265,37 @@ export function ClassesScreen() {
         ) : undefined
       }
     >
-      <StatGrid>
-        <StatCard
-          label="Sessions (7 days)"
+      <MiniStatRow>
+        <MiniStat
+          label="Sessions 7d"
           value={sessions.length}
-          icon={<StatCalendarDays />}
+          icon={StatCalendarDays}
           color="#024BAB"
         />
-        <StatCard
+        <MiniStat
           label="Seats booked"
           value={booked}
           sub={
             seats ? `${Math.round((booked / seats) * 100)}% full` : undefined
           }
-          icon={<StatCalendarDays />}
+          icon={StatCalendarDays}
           color="#00C48C"
         />
-        <StatCard
-          label="On waitlists"
+        <MiniStat
+          label="Waitlisted"
           value={sessions.reduce((s, x) => s + x.waitlisted, 0)}
-          icon={<StatClock3 />}
+          icon={StatClock3}
           color="#FA731C"
         />
-        <StatCard
+        <MiniStat
           label="Active classes"
           value={
             (classes.data?.data || []).filter((c: any) => c.isActive).length
           }
-          icon={<StatLayers />}
+          icon={StatLayers}
           color="#A855F7"
         />
-      </StatGrid>
+      </MiniStatRow>
       <Tabs
         value={tab}
         onChange={setTab}
@@ -282,113 +313,95 @@ export function ClassesScreen() {
         ) : (
           (Object.entries(byDay) as [string, any[]][]).map(([day, list]) => (
             <View key={day}>
-              <Text style={[S.label, { marginBottom: 8 }]}>{day}</Text>
+              <TableHead label={day} />
               {list.map(s => {
                 const full = s.seatsLeft === 0;
                 return (
-                  <RCard key={s.classId + s.sessionDate} style={S.card}>
-                    <View style={S.rowBetween}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={S.h3}>{s.name}</Text>
-                        <Text style={S.small}>
-                          {timeOf(s.sessionDate)} · {s.durationMin} min
-                          {s.room ? ` · ${s.room}` : ''}
-                        </Text>
-                      </View>
-                      <Pill value={s.category} tone="purple" />
-                    </View>
-                    <Text style={[S.small, { marginTop: 4 }]}>
-                      {s.trainer ? `with ${s.trainer}` : 'No trainer set'}
-                    </Text>
-                    <View
-                      style={{
-                        height: 12,
-                        borderWidth: 2,
-                        borderColor: C.black,
-                        marginTop: 8,
-                      }}
-                    >
-                      <View
-                        style={{
-                          height: '100%',
-                          width: `${Math.min(
-                            100,
-                            (s.booked / s.capacity) * 100,
-                          )}%`,
-                          backgroundColor: full ? C.danger : C.success,
-                        }}
-                      />
-                    </View>
-                    <View style={[S.rowBetween, { marginTop: 8 }]}>
-                      <Text style={S.label}>
-                        {s.booked}/{s.capacity} booked
-                        {s.waitlisted ? ` · ${s.waitlisted} waiting` : ''}
-                      </Text>
-                      <View style={{ flexDirection: 'row', gap: 8 }}>
-                        <Btn
-                          small
-                          light
-                          label="Roster"
-                          onPress={() => setRoster(s)}
-                        />
-                        {canWrite && (
-                          <Btn
-                            small
-                            color={full ? C.secondary : C.primary}
-                            label={full ? 'Waitlist' : 'Book'}
-                            onPress={() => {
-                              setBook(s);
-                              setMember(null);
-                            }}
-                          />
-                        )}
-                      </View>
-                    </View>
-                  </RCard>
+                  <Rise key={s.classId + s.sessionDate}>
+                    <CompactRow
+                      avatar={<Avatar name={s.name} size={32} round />}
+                      title={s.name}
+                      sub={`${timeOf(s.sessionDate)} · ${s.booked}/${
+                        s.capacity
+                      } booked`}
+                      status={<Pill value={full ? 'full' : s.category} />}
+                      actions={[
+                        { label: 'Roster', onPress: () => setRoster(s) },
+                        {
+                          label: full ? 'Join waitlist' : 'Book seat',
+                          onPress: () => {
+                            setBook(s);
+                            setMember(null);
+                          },
+                          hidden: !canWrite,
+                        },
+                      ]}
+                      rows={[
+                        ['Trainer', s.trainer || 'No trainer set'],
+                        ['Duration', `${s.durationMin} min`],
+                        ['Room', s.room],
+                        ['Category', titleCase(s.category)],
+                        ['Seats left', String(s.seatsLeft)],
+                        [
+                          'Waitlisted',
+                          s.waitlisted ? String(s.waitlisted) : null,
+                        ],
+                      ]}
+                    />
+                  </Rise>
                 );
               })}
+              <TableFoot />
             </View>
           ))
         ))}
 
       {tab === 'classes' &&
-        ((classes.data?.data || []).length === 0 ? (
-          <Empty text="No classes yet" />
+        (classRows.length === 0 ? (
+          <Empty text={ql ? 'No classes match' : 'No classes yet'} />
         ) : (
-          (classes.data?.data || []).map((c: any) => (
-            <RCard key={c._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3}>{c.name}</Text>
-                  <Text style={S.small}>
-                    {titleCase(c.category)}
-                    {c.room ? ` · ${c.room}` : ''}
-                  </Text>
-                </View>
-                <Pill value={c.isActive ? 'active' : 'inactive'} />
-              </View>
-              <Row k="Trainer" v={c.trainerId?.name || '—'} />
-              <Row
-                k="Schedule"
-                v={`${[...new Set<number>(c.schedule.map((s: any) => s.day))]
-                  .sort()
-                  .map(d => DAYS[d])
-                  .join(' ')} · ${[
-                  ...new Set(c.schedule.map((s: any) => s.start)),
-                ].join(', ')}`}
-              />
-              <Row k="Capacity" v={c.capacity} />
-              <Row k="Drop-in" v={c.dropInPrice ? inr(c.dropInPrice) : '—'} />
-              {canWrite && (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <Btn small light label="Edit" onPress={() => openEdit(c)} />
-                  {owner && (
-                    <Btn small danger label="Delete" onPress={() => del(c)} />
-                  )}
-                </View>
-              )}
-            </RCard>
-          ))
+          <>
+            <TableHead label="Class" />
+            {classRows.map((c: any) => (
+              <Rise key={c._id}>
+                <CompactRow
+                  avatar={<Avatar name={c.name} size={32} round />}
+                  title={c.name}
+                  sub={`${titleCase(c.category)}${c.room ? ` · ${c.room}` : ''}`}
+                  status={<Pill value={c.isActive ? 'active' : 'inactive'} />}
+                  actions={[
+                    {
+                      label: 'Edit',
+                      onPress: () => openEdit(c),
+                      hidden: !canWrite,
+                    },
+                    {
+                      label: 'Delete',
+                      onPress: () => del(c),
+                      color: C.danger,
+                      hidden: !owner,
+                    },
+                  ]}
+                  rows={[
+                    ['Trainer', c.trainerId?.name || '—'],
+                    [
+                      'Schedule',
+                      `${[...new Set<number>(c.schedule.map((s: any) => s.day))]
+                        .sort()
+                        .map(d => DAYS[d])
+                        .join(' ')} · ${[
+                        ...new Set(c.schedule.map((s: any) => s.start)),
+                      ].join(', ')}`,
+                    ],
+                    ['Capacity', String(c.capacity)],
+                    ['Duration', `${c.durationMin} min`],
+                    ['Drop-in', c.dropInPrice ? inr(c.dropInPrice) : '—'],
+                  ]}
+                />
+              </Rise>
+            ))}
+            <TableFoot />
+          </>
         ))}
 
       <Sheet
@@ -662,7 +675,7 @@ export function PersonalTrainingScreen() {
         { header: 'Status', value: (p: any) => p.status },
       ],
       rows: async () =>
-        (await gym.pt.list({ status, limit: 1000 })).data || pkgs,
+        await fetchAllPages(pg => gym.pt.list({ status, ...pg })),
     });
   const total =
     (Number(f.totalSessions) || 0) * (Number(f.pricePerSession) || 0);

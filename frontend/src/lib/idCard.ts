@@ -2,7 +2,8 @@
 // A card has a front and an optional back; each side is a background colour plus positioned elements.
 // x / y / w / h are percentages of the card, font sizes are in pt, so the same design prints at any physical size.
 
-export type ElKind = "text" | "field" | "photo" | "logo" | "qr" | "shape" | "image";
+export type ElKind =
+  "text" | "field" | "photo" | "logo" | "qr" | "shape" | "image";
 export type Align = "left" | "center" | "right";
 export type FontKey =
   | "sans"
@@ -109,23 +110,24 @@ export function cardDims(t: IdCardTemplate): { w: number; h: number } {
   return { w: 85.6, h: 54 };
 }
 
-export const FIELD_OPTIONS: { key: FieldKey; label: string; group: string }[] = [
-  { key: "fullName", label: "Member name", group: "Member" },
-  { key: "employeeId", label: "Member ID", group: "Member" },
-  { key: "designation", label: "Current plan", group: "Member" },
-  { key: "department", label: "Plan valid till", group: "Member" },
-  { key: "phone", label: "Phone", group: "Member" },
-  { key: "email", label: "Email", group: "Member" },
-  { key: "bloodGroup", label: "Blood group", group: "Member" },
-  { key: "joinDate", label: "Joining date", group: "Member" },
-  { key: "dateOfBirth", label: "Date of birth", group: "Member" },
-  { key: "issueDate", label: "Issue date (today)", group: "Member" },
-  { key: "companyName", label: "Company name", group: "Company" },
-  { key: "companyAddress", label: "Company address", group: "Company" },
-  { key: "companyPhone", label: "Company phone", group: "Company" },
-  { key: "companyEmail", label: "Company email", group: "Company" },
-  { key: "companyWebsite", label: "Company website", group: "Company" },
-];
+export const FIELD_OPTIONS: { key: FieldKey; label: string; group: string }[] =
+  [
+    { key: "fullName", label: "Member name", group: "Member" },
+    { key: "employeeId", label: "Member ID", group: "Member" },
+    { key: "designation", label: "Current plan", group: "Member" },
+    { key: "department", label: "Plan valid till", group: "Member" },
+    { key: "phone", label: "Phone", group: "Member" },
+    { key: "email", label: "Email", group: "Member" },
+    { key: "bloodGroup", label: "Blood group", group: "Member" },
+    { key: "joinDate", label: "Joining date", group: "Member" },
+    { key: "dateOfBirth", label: "Date of birth", group: "Member" },
+    { key: "issueDate", label: "Issue date (today)", group: "Member" },
+    { key: "companyName", label: "Company name", group: "Company" },
+    { key: "companyAddress", label: "Company address", group: "Company" },
+    { key: "companyPhone", label: "Company phone", group: "Company" },
+    { key: "companyEmail", label: "Company email", group: "Company" },
+    { key: "companyWebsite", label: "Company website", group: "Company" },
+  ];
 
 export const KIND_LABELS: Record<ElKind, string> = {
   text: "Text",
@@ -270,6 +272,8 @@ export function makeEl(kind: ElKind, over: Partial<IdEl> = {}): IdEl {
 }
 
 // Small builders shared with lib/idCardLibrary.ts
-export const t = (text: string, over: Partial<IdEl>) => makeEl("text", { text, ...over });
-export const f = (field: FieldKey, over: Partial<IdEl>) => makeEl("field", { field, ...over });
+export const t = (text: string, over: Partial<IdEl>) =>
+  makeEl("text", { text, ...over });
+export const f = (field: FieldKey, over: Partial<IdEl>) =>
+  makeEl("field", { field, ...over });
 export const sh = (over: Partial<IdEl>) => makeEl("shape", over);

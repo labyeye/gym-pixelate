@@ -265,6 +265,12 @@ const freezeMembership = asyncHandler(async (req, res) => {
   if (!updated)
     throw fail(409, "Membership was already changed — refresh and try again");
   log(req, "FREEZE", updated, `Froze membership ${m._id} for ${n} days`);
+  require("../utils/memberEvents").membershipFrozen(
+    updated.tenantId,
+    updated,
+    n,
+    to,
+  );
   res.json({ success: true, data: updated });
 });
 
@@ -451,14 +457,12 @@ const upgradeMembership = asyncHandler(async (req, res) => {
       r.membership,
       `Upgraded membership ${old._id} (credit ₹${r.credit}${r.withinWindow ? ", within 24h" : ""}, ${r.invoice.invoiceNumber})`,
     );
-    res
-      .status(201)
-      .json({
-        success: true,
-        data: r.membership,
-        invoice: r.invoice,
-        credit: r.credit,
-      });
+    res.status(201).json({
+      success: true,
+      data: r.membership,
+      invoice: r.invoice,
+      credit: r.credit,
+    });
   } catch (e) {
     await Membership.updateOne(
       { _id: old._id },

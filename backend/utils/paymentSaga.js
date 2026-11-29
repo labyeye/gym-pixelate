@@ -114,7 +114,9 @@ async function tryRefund(inc) {
   try {
     if (inc.gateway === "cashfree") {
       if (!inc.orderId || !inc.amount)
-        throw new Error("order id / amount missing, refund it from the Cashfree dashboard");
+        throw new Error(
+          "order id / amount missing, refund it from the Cashfree dashboard",
+        );
       const r = await (cfClient || require("./cashfreeService")).refund({
         orderId: inc.orderId,
         amount: inc.amount,

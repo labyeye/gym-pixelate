@@ -32,6 +32,7 @@ import ReportsScreen from '../screens/ReportsScreen';
 import SettingsScreen from '../screens/SettingsScreen';
 import SupportScreen from '../screens/SupportScreen';
 import VaultScreen from '../screens/VaultScreen';
+import TrashScreen from '../screens/TrashScreen';
 import SubscriptionScreen from '../screens/SubscriptionScreen';
 import CreditsScreen from '../screens/CreditsScreen';
 import MemberPortalScreen from '../screens/MemberPortalScreen';
@@ -79,6 +80,7 @@ const MORE_SCREENS: Record<string, React.ComponentType<any>> = {
   Credits: CreditsScreen,
   Support: SupportScreen,
   Vault: VaultScreen,
+  Trash: TrashScreen,
   Settings: SettingsScreen,
   Security: SecurityScreen,
 };

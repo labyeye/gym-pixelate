@@ -833,9 +833,7 @@ export const Panel = ({
   <div className={cn("nb-rise border-2 bg-white p-5", className)}>
     {title && (
       <div className="flex items-center justify-between gap-2 mb-3">
-        <h3 className="font-display font-bold text-base text-black">
-          {title}
-        </h3>
+        <h3 className="font-display font-bold text-base text-black">{title}</h3>
         {right}
       </div>
     )}

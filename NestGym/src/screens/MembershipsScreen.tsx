@@ -1,12 +1,9 @@
+import { fetchAllPages } from '../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
-  AlertTriangle,
-  BadgeCheck,
-  CalendarX2,
   FileText,
-  IndianRupee,
   Plus,
   RefreshCw,
   TrendingUp,
@@ -24,17 +21,20 @@ import {
   Empty,
   IconBtn,
   Loader,
+  notify,
   MiniStat,
   MiniStatRow,
   Pager,
   Pill,
   RCard,
   Screen,
-  SearchBox,
   Tabs,
 } from '../components/ui';
 import ExportSheet, { ExportSpec } from '../components/ExportSheet';
 import { Download as ExportIcon } from 'lucide-react-native';
+import HeaderMenu, { MenuItem } from '../components/common/HeaderMenu';
+import CompactRow, { TableFoot, TableHead } from '../components/DetailsReveal';
+import { BadgeCheck, CalendarX2, Clock3 } from 'lucide-react-native';
 
 const STATUS_TABS = ['active', 'upcoming', 'frozen', 'expired', 'cancelled'];
 
@@ -74,7 +74,7 @@ export default function MembershipsScreen() {
     [params],
   );
   const rows: any[] = data?.data || [];
-  const c = data?.counts || {};
+  const kc = data?.counts || {};
   const exportMemberships = () =>
     setExp({
       name: 'Memberships',
@@ -95,8 +95,7 @@ export default function MembershipsScreen() {
         { header: 'Status', value: (m: any) => m.status },
       ],
       rows: async () =>
-        (await gym.memberships.list({ ...params, page: 1, limit: 1000 }))
-          .data || [],
+        fetchAllPages(pg => gym.memberships.list({ ...params, ...pg })),
     });
   const pick = (s: string, o: '' | 'expiring' | 'dues' = '') => {
     setStatus(s);
@@ -107,16 +106,25 @@ export default function MembershipsScreen() {
   return (
     <Screen
       title="Memberships"
+      search={{
+        value: search,
+        onChange: v => {
+          setSearch(v);
+          setPage(1);
+        },
+        placeholder: 'Member name, phone or code…',
+      }}
       refreshing={loading && !!data}
       onRefresh={reload}
       right={
         <>
-          <Btn
-            small
-            label="Export"
-            icon={<ExportIcon />}
-            onPress={exportMemberships}
-          />
+          <HeaderMenu>
+            <MenuItem
+              icon={ExportIcon}
+              label="Export"
+              onPress={exportMemberships}
+            />
+          </HeaderMenu>
           {canSell && (
             <Btn
               small
@@ -131,42 +139,33 @@ export default function MembershipsScreen() {
       <MiniStatRow>
         <MiniStat
           label="Active"
-          value={c.active ?? 0}
+          value={kc.active ?? 0}
           icon={BadgeCheck}
-          color={C.success}
+          color="#00C48C"
           onPress={() => pick('active')}
         />
         <MiniStat
           label="Expiring 7d"
-          value={c.expiring ?? 0}
-          icon={AlertTriangle}
-          color={C.secondary}
+          value={kc.expiring ?? 0}
+          icon={Clock3}
+          color="#FA731C"
           onPress={() => pick('', 'expiring')}
         />
         <MiniStat
           label="Expired"
-          value={c.expired ?? 0}
+          value={kc.expired ?? 0}
           icon={CalendarX2}
-          color={C.danger}
+          color="#EF4444"
           onPress={() => pick('expired')}
         />
         <MiniStat
-          label="Dues"
-          value={c.dues ?? 0}
-          icon={IndianRupee}
-          color="#A855F7"
+          label="With dues"
+          value={kc.dues ?? 0}
+          icon={Wallet}
+          color="#024BAB"
           onPress={() => pick('', 'dues')}
         />
       </MiniStatRow>
-
-      <SearchBox
-        value={search}
-        onChange={v => {
-          setSearch(v);
-          setPage(1);
-        }}
-        placeholder="Member name, phone or code…"
-      />
       <Tabs
         value={only || status}
         onChange={v =>
@@ -185,166 +184,147 @@ export default function MembershipsScreen() {
       ) : rows.length === 0 ? (
         <Empty text="No memberships found" />
       ) : (
-        rows.map(m => {
-          const left = daysFromNow(m.endDate);
-          const due = Math.max(0, (m.totalAmount || 0) - (m.paidAmount || 0));
-          const live = ['active', 'frozen', 'upcoming'].includes(m.status);
-          const span = Math.max(
-            1,
-            daysFromNow(m.endDate) - daysFromNow(m.startDate),
-          );
-          const pct = live
-            ? Math.max(0, Math.min(100, (1 - Math.max(0, left) / span) * 100))
-            : 100;
-          const tone = !live
-            ? C.black
-            : left < 0
-            ? C.danger
-            : left <= 7
-            ? '#C2410C'
-            : '#15803D';
-          return (
-            <RCard key={m._id} style={[S.card, { padding: 12 }]}>
-              <TouchableOpacity
-                activeOpacity={0.85}
+        <>
+          <TableHead label="Member · plan" />
+          {rows.map(m => {
+            const left = daysFromNow(m.endDate);
+            const due = Math.max(0, (m.totalAmount || 0) - (m.paidAmount || 0));
+            const live = ['active', 'frozen', 'upcoming'].includes(m.status);
+            const span = Math.max(
+              1,
+              daysFromNow(m.endDate) - daysFromNow(m.startDate),
+            );
+            const pct = live
+              ? Math.max(0, Math.min(100, (1 - Math.max(0, left) / span) * 100))
+              : 100;
+            const tone = !live
+              ? C.black
+              : left < 0
+                ? C.danger
+                : left <= 7
+                  ? '#C2410C'
+                  : '#15803D';
+            return (
+              <CompactRow
+                key={m._id}
+                avatar={
+                  <Avatar
+                    uri={m.memberId?.photo}
+                    name={m.memberId?.name || '?'}
+                    size={32}
+                    round
+                  />
+                }
+                title={m.memberId?.name || '—'}
+                sub={m.planName || m.planId?.name}
+                status={<Pill value={m.status} />}
                 onPress={() =>
                   m.memberId?._id &&
                   nav.navigate('MemberProfile', { id: m.memberId._id })
                 }
-              >
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <Avatar
-                    uri={m.memberId?.photo}
-                    name={m.memberId?.name || '?'}
-                    size={46}
-                    round
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3} numberOfLines={1}>
-                      {m.memberId?.name}
-                    </Text>
-                    <Text style={S.small} numberOfLines={1}>
-                      {m.memberId?.memberCode} · {m.memberId?.phone}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    <Pill value={m.status} />
-                    <Pill
-                      value={
-                        due <= 0.005
-                          ? 'paid'
-                          : (m.paidAmount || 0) > 0
-                          ? 'partial'
-                          : 'pending'
-                      }
-                    />
-                  </View>
-                </View>
-                <View style={[S.rowBetween, { marginTop: 10 }]}>
-                  <Text
-                    style={[S.body, { fontFamily: FONT.bold, flex: 1 }]}
-                    numberOfLines={1}
-                  >
-                    {m.planName || m.planId?.name}
-                  </Text>
-                  <Text
-                    style={[S.body, { fontFamily: FONT.bold, color: tone }]}
-                  >
-                    {!live
-                      ? '—'
-                      : left < 0
-                      ? `${-left}d overdue`
-                      : `${left}d left`}
-                  </Text>
-                </View>
-                <View
-                  style={{
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor: '#E5E7EB',
-                    marginTop: 6,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <View
-                    style={{
-                      height: '100%',
-                      width: `${pct}%`,
-                      backgroundColor: tone === C.black ? '#9CA3AF' : tone,
-                    }}
-                  />
-                </View>
-                <View style={[S.rowBetween, { marginTop: 6 }]}>
-                  <Text style={S.small}>
-                    {fmtDate(m.startDate)} → {fmtDate(m.endDate)}
-                  </Text>
-                  <Text style={S.small}>
-                    {inr(m.paidAmount)} / {inr(m.totalAmount)}
-                    {due > 0 ? (
-                      <Text style={{ color: C.danger, fontFamily: FONT.bold }}>
-                        {' '}
-                        · due {inr(due)}
-                      </Text>
-                    ) : null}
-                  </Text>
-                </View>
-              </TouchableOpacity>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  justifyContent: 'flex-end',
-                  marginTop: 4,
-                }}
-              >
-                {due > 0.005 && m.invoiceId && canSell && (
-                  <IconBtn
-                    icon={Wallet}
-                    label="Collect fee"
-                    color={C.primary}
-                    onPress={() =>
+                actions={[
+                  {
+                    label: 'Collect fee',
+                    hidden: !(due > 0.005 && m.invoiceId && canSell),
+                    onPress: () =>
                       setCollect({
                         _id: m.invoiceId,
                         invoiceNumber: m.invoiceNumber,
                         totalAmount: m.totalAmount,
                         paidAmount: m.paidAmount,
-                      })
-                    }
-                  />
-                )}
-                {!!m.invoiceId && (
-                  <IconBtn
-                    icon={FileText}
-                    label="Receipt and payment history"
-                    onPress={() =>
-                      nav.navigate('InvoiceDetail', { id: m.invoiceId })
-                    }
-                  />
-                )}
-                {canSell && m.status === 'active' && (
-                  <IconBtn
-                    icon={TrendingUp}
-                    label="Change plan"
-                    onPress={() => setSell({ mode: 'upgrade', membership: m })}
-                  />
-                )}
-                {canSell && (live || m.status === 'expired') && (
-                  <IconBtn
-                    icon={RefreshCw}
-                    label="Renew"
-                    color={C.primary}
-                    onPress={() => setSell({ mode: 'renew', membership: m })}
-                  />
-                )}
-              </View>
-            </RCard>
-          );
-        })
+                      }),
+                  },
+                  {
+                    label: 'Send receipt on WhatsApp',
+                    hidden: !(
+                      m.invoiceId &&
+                      (m.paidAmount || 0) > 0 &&
+                      canSell
+                    ),
+                    onPress: async () => {
+                      try {
+                        await gym.invoices.sendReceipt(m.invoiceId);
+                        notify.success(
+                          'Receipt sent',
+                          'The member got the PDF receipt on WhatsApp',
+                        );
+                      } catch (e: any) {
+                        notify.error('Receipt not sent', e.message);
+                      }
+                    },
+                  },
+                  {
+                    label: 'Receipt & payment history',
+                    hidden: !m.invoiceId,
+                    onPress: () =>
+                      nav.navigate('InvoiceDetail', { id: m.invoiceId }),
+                  },
+                  {
+                    label: 'Change plan',
+                    hidden: !(canSell && m.status === 'active'),
+                    onPress: () => setSell({ mode: 'upgrade', membership: m }),
+                  },
+                  {
+                    label: 'Renew',
+                    hidden: !(canSell && (live || m.status === 'expired')),
+                    onPress: () => setSell({ mode: 'renew', membership: m }),
+                  },
+                ]}
+                rows={[
+                  ['Member code', m.memberId?.memberCode],
+                  ['Phone', m.memberId?.phone],
+                  [
+                    'Payment',
+                    <Pill
+                      value={
+                        due <= 0.005
+                          ? 'paid'
+                          : (m.paidAmount || 0) > 0
+                            ? 'partial'
+                            : 'pending'
+                      }
+                    />,
+                  ],
+                  [
+                    'Time left',
+                    live ? (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: tone,
+                          fontFamily: FONT.bold,
+                        }}
+                      >
+                        {left < 0 ? `${-left}d overdue` : `${left}d left`}
+                      </Text>
+                    ) : null,
+                  ],
+                  ['Start date', fmtDate(m.startDate)],
+                  ['End date', fmtDate(m.endDate)],
+                  ['Total', inr(m.totalAmount)],
+                  ['Paid', inr(m.paidAmount)],
+                  [
+                    'Due',
+                    due > 0 ? (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: C.danger,
+                          fontFamily: FONT.bold,
+                        }}
+                      >
+                        {inr(due)}
+                      </Text>
+                    ) : null,
+                  ],
+                  ['Invoice', m.invoiceNumber],
+                  ['Sold on', fmtDate(m.createdAt)],
+                ]}
+              />
+            );
+          })}
+          <TableFoot />
+        </>
       )}
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
 

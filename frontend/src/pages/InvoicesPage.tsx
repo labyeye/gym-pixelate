@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -252,9 +253,8 @@ export default function InvoicesPage() {
           <>
             <ExportImport
               name="invoices"
-              fetchRows={async () =>
-                (await gym.invoices.list({ ...params, page: 1, limit: 5000 }))
-                  .data
+              fetchRows={() =>
+                fetchAllPages((pg) => gym.invoices.list({ ...params, ...pg }))
               }
               cols={[
                 { header: "Invoice no", value: (v: any) => v.invoiceNumber },
@@ -292,7 +292,11 @@ export default function InvoicesPage() {
               onImported={() =>
                 qc.invalidateQueries({ queryKey: ["invoices"] })
               }
-              add={can("Invoices", "create") ? { label: "New invoice", onClick: () => setCreating(true) } : undefined}
+              add={
+                can("Invoices", "create")
+                  ? { label: "New invoice", onClick: () => setCreating(true) }
+                  : undefined
+              }
             />
             {can("Invoices", "create") && (
               <>
@@ -465,6 +469,24 @@ export default function InvoicesPage() {
                   icon={Printer}
                   onClick={() => printInvoice(v)}
                 />
+                {v.memberId &&
+                  v.paidAmount > 0 &&
+                  can("Invoices", "create") && (
+                    <ActionButton
+                      label="Send receipt on WhatsApp"
+                      icon={WhatsAppIcon}
+                      onClick={() =>
+                        gym.invoices
+                          .sendReceipt(v._id)
+                          .then(() =>
+                            notify.success("Receipt sent on WhatsApp"),
+                          )
+                          .catch((e: any) =>
+                            notify.error("Receipt not sent", e.message),
+                          )
+                      }
+                    />
+                  )}
                 {v.status === "pending" && can("Invoices", "delete") && (
                   <ActionButton
                     label="Void"

@@ -5,23 +5,15 @@ const Membership = require("../models/Membership");
 const NotificationLog = require("../models/NotificationLog");
 const { runWithTenant } = require("./tenantScope");
 const { parsePhone } = require("./phone");
-const { sendPlatformTemplate } = require("./whatsappOtp");
+const { sendTemplate } = require("./waTemplates");
 
 /*
  * Automatic member reminders on the platform WhatsApp number: plan expiring in 3 days, plan expired in the
  * last 3 days (and not renewed), birthday, marriage anniversary. Each gym switches each kind on in Settings (all off by default).
- * Templates (3 text params: member name, gym name, date / blank) come from env:
- *   WHATSAPP_REMINDER_EXPIRING_TEMPLATE, WHATSAPP_REMINDER_EXPIRED_TEMPLATE, WHATSAPP_REMINDER_BIRTHDAY_TEMPLATE, WHATSAPP_REMINDER_ANNIVERSARY_TEMPLATE
- * A kind without its template configured is skipped.
+ * Templates: waTemplates.js (expiring / expired / birthday / anniversary).
  */
 const DAY = 86400000;
 const IST_MS = 5.5 * 3600000;
-const TEMPLATE = {
-  expiring: () => process.env.WHATSAPP_REMINDER_EXPIRING_TEMPLATE,
-  expired: () => process.env.WHATSAPP_REMINDER_EXPIRED_TEMPLATE,
-  birthday: () => process.env.WHATSAPP_REMINDER_BIRTHDAY_TEMPLATE,
-  anniversary: () => process.env.WHATSAPP_REMINDER_ANNIVERSARY_TEMPLATE,
-};
 const fmt = (d) =>
   new Date(d).toLocaleDateString("en-IN", {
     day: "numeric",
@@ -48,12 +40,11 @@ async function send(tenantId, gym, member, kind, refKey, dateText) {
     throw e;
   }
   try {
-    await sendPlatformTemplate(
+    await sendTemplate(
+      kind,
       phone.e164,
-      TEMPLATE[kind](),
-      [member.name, gym, dateText || "-"],
-      process.env.WHATSAPP_REMINDER_TEMPLATE_LANG || "en",
-      { tenantId, kind },
+      { name: member.name, gym, date: dateText || "-" },
+      { tenantId },
     );
     await NotificationLog.updateOne({ tenantId, refKey }, { status: "sent" });
     return "sent";
@@ -85,7 +76,7 @@ async function runForGym(s, now = new Date()) {
   const member = (id) =>
     Member.findById(id).select("name phone whatsappOptIn erasedAt status");
 
-  if (on.expiring && TEMPLATE.expiring()) {
+  if (on.expiring) {
     const list = await Membership.find({
       tenantId,
       status: "active",
@@ -114,7 +105,7 @@ async function runForGym(s, now = new Date()) {
       );
     }
   }
-  if (on.expired && TEMPLATE.expired()) {
+  if (on.expired) {
     const list = await Membership.find({
       tenantId,
       status: "expired",
@@ -142,7 +133,7 @@ async function runForGym(s, now = new Date()) {
       );
     }
   }
-  if (on.birthday && TEMPLATE.birthday()) {
+  if (on.birthday) {
     const ist = new Date(now.getTime() + IST_MS);
     const month = ist.getUTCMonth() + 1;
     const day = ist.getUTCDate();
@@ -172,7 +163,7 @@ async function runForGym(s, now = new Date()) {
         ),
       );
   }
-  if (on.anniversary && TEMPLATE.anniversary()) {
+  if (on.anniversary) {
     const ist = new Date(now.getTime() + IST_MS);
     const month = ist.getUTCMonth() + 1;
     const day = ist.getUTCDate();

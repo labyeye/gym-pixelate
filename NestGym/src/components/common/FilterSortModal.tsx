@@ -29,7 +29,12 @@ interface Props {
   filter2Value?: string;
   onFilter2?: (key: string) => void;
   /** Any number of extra filter groups (ResourceScreen uses this for pages with 3+ filters). */
-  groups?: { title: string; options: Option[]; value?: string; onPick: (k: string) => void }[];
+  groups?: {
+    title: string;
+    options: Option[];
+    value?: string;
+    onPick: (k: string) => void;
+  }[];
   /** Anything page-specific shown right after the second filter group (e.g. custom date pickers). */
   extra?: React.ReactNode;
   sortOptions?: Option[];

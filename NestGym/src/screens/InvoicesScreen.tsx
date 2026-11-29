@@ -1,5 +1,6 @@
+import { fetchAllPages } from '../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
-import { Alert, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   Ban,
@@ -19,7 +20,9 @@ import { C, S } from '../theme';
 import { fmtDate, inr, r2 } from '../utils/format';
 import { waDigits } from '../utils/countries';
 import { MemberPicker } from '../components/pickers';
-import { Thumb } from '../components/PhotoPicker';
+import { Avatar, Thumb } from '../components/PhotoPicker';
+import HeaderMenu, { MenuItem } from '../components/common/HeaderMenu';
+import CompactRow, { TableFoot, TableHead } from '../components/DetailsReveal';
 import { METHODS, PaymentSheet } from '../components/gymSheets';
 import {
   Btn,
@@ -33,7 +36,6 @@ import {
   Pair,
   Pill,
   Screen,
-  SearchBox,
   Select,
   Sheet,
   Tabs,
@@ -43,6 +45,7 @@ import {
 } from '../components/ui';
 import ExportSheet, { ExportSpec } from '../components/ExportSheet';
 import { Download as ExportIcon } from 'lucide-react-native';
+import { showAlert } from '../components/AppAlert';
 
 const STATUSES = ['paid', 'partial', 'pending', 'refunded', 'cancelled'];
 const TYPES: Record<string, [string, string]> = {
@@ -140,8 +143,7 @@ export default function InvoicesScreen() {
         { header: 'Status', value: (v: any) => v.status },
       ],
       rows: async () =>
-        (await gym.invoices.list({ ...params, page: 1, limit: 1000 })).data ||
-        [],
+        fetchAllPages(pg => gym.invoices.list({ ...params, ...pg })),
     });
 
   const reset = () => {
@@ -203,6 +205,17 @@ export default function InvoicesScreen() {
       notify.error('Could not create link', e.message);
     }
   };
+  const resendReceipt = async (id: string) => {
+    try {
+      await gym.invoices.sendReceipt(id);
+      notify.success(
+        'Receipt sent',
+        'The member got the PDF receipt on WhatsApp',
+      );
+    } catch (e: any) {
+      notify.error('Receipt not sent', e.message);
+    }
+  };
   const sendReminders = async () => {
     try {
       const s = (await gym.paymentLinks.sendNow()).data;
@@ -216,7 +229,7 @@ export default function InvoicesScreen() {
   };
 
   const voidInv = (inv: any) =>
-    Alert.alert(
+    showAlert(
       `Void ${inv.invoiceNumber}?`,
       'Only unpaid invoices can be voided.',
       [
@@ -240,31 +253,39 @@ export default function InvoicesScreen() {
   return (
     <Screen
       title="Invoices"
+      search={{
+        value: search,
+        onChange: v => {
+          setSearch(v);
+          setPage(1);
+        },
+        placeholder: 'Invoice number…',
+      }}
       refreshing={loading && !!data}
       onRefresh={reload}
       right={
         <>
-          <Btn
-            small
-            label="Export"
-            icon={<ExportIcon />}
-            onPress={exportInvoices}
-          />
-          {canCreate && (
-            <>
-              <Btn
-                small
-                label="Remind"
-                icon={<BellRing />}
+          <HeaderMenu>
+            <MenuItem
+              icon={ExportIcon}
+              label="Export"
+              onPress={exportInvoices}
+            />
+            {canCreate && (
+              <MenuItem
+                icon={BellRing}
+                label="Send due reminders"
                 onPress={sendReminders}
               />
-              <Btn
-                small
-                label="New"
-                icon={<Plus />}
-                onPress={() => setCreating(true)}
-              />
-            </>
+            )}
+          </HeaderMenu>
+          {canCreate && (
+            <Btn
+              small
+              label="New"
+              icon={<Plus />}
+              onPress={() => setCreating(true)}
+            />
           )}
         </>
       }
@@ -296,14 +317,6 @@ export default function InvoicesScreen() {
           color="#A855F7"
         />
       </MiniStatRow>
-      <SearchBox
-        value={search}
-        onChange={v => {
-          setSearch(v);
-          setPage(1);
-        }}
-        placeholder="Invoice number…"
-      />
       <Tabs
         value={type}
         onChange={v => {
@@ -332,161 +345,110 @@ export default function InvoicesScreen() {
       ) : invoices.length === 0 ? (
         <Empty text="No invoices found" />
       ) : (
-        invoices.map(v => {
-          const open = ['pending', 'partial'].includes(v.status);
-          const pct =
-            v.totalAmount > 0
-              ? Math.min(100, (v.paidAmount / v.totalAmount) * 100)
-              : 0;
-          return (
-            <RCard key={v._id} style={[S.card, { padding: 12 }]}>
-              <TouchableOpacity
-                activeOpacity={0.85}
+        <>
+          <TableHead label="Invoice" />
+          {invoices.map(v => {
+            const open = ['pending', 'partial'].includes(v.status);
+            const products = (v.items || []).filter(
+              (x: any) => x.kind === 'product',
+            );
+            const who = v.memberId ? v.memberId.name : 'Walk-in';
+            return (
+              <CompactRow
+                key={v._id}
+                avatar={
+                  <Avatar uri={v.memberId?.photo} name={who} size={32} round />
+                }
+                title={who}
+                sub={`${v.invoiceNumber} · ${inr(v.totalAmount, 2)}`}
+                status={<Pill value={v.status} />}
                 onPress={() => nav.navigate('InvoiceDetail', { id: v._id })}
-              >
-                <View style={[S.rowBetween, { alignItems: 'flex-start' }]}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={S.h3} numberOfLines={1}>
-                      {v.memberId ? v.memberId.name : 'Walk-in'}
-                    </Text>
-                    <Text style={S.small} numberOfLines={1}>
-                      {v.invoiceNumber} · {fmtDate(v.issuedAt)}
-                    </Text>
+                actions={[
+                  {
+                    label: 'Open invoice',
+                    onPress: () => nav.navigate('InvoiceDetail', { id: v._id }),
+                  },
+                  {
+                    label: 'Collect payment',
+                    hidden: !(open && canCreate),
+                    onPress: () => setPay({ inv: v, mode: 'pay' }),
+                  },
+                  {
+                    label: 'Send receipt on WhatsApp',
+                    hidden: !(v.memberId && v.paidAmount > 0 && canCreate),
+                    onPress: () => resendReceipt(v._id),
+                  },
+                  {
+                    label: 'Send pay link',
+                    hidden: !(open && v.memberId && canCreate),
+                    onPress: () => sendLink(v),
+                  },
+                  {
+                    label: 'Refund',
+                    hidden: !(
+                      v.paidAmount > 0 &&
+                      ['paid', 'partial'].includes(v.status) &&
+                      owner
+                    ),
+                    onPress: () => setPay({ inv: v, mode: 'refund' }),
+                  },
+                  {
+                    label: 'Void',
+                    color: C.danger,
+                    hidden: !(v.status === 'pending' && owner),
+                    onPress: () => voidInv(v),
+                  },
+                ]}
+                rows={[
+                  ['Invoice no.', v.invoiceNumber],
+                  ['Date', fmtDate(v.issuedAt)],
+                  [
+                    'Type',
                     <Text
                       style={{
                         fontFamily: 'DMSans-Bold',
-                        fontSize: 10,
+                        fontSize: 11,
                         textTransform: 'uppercase',
                         color: (TYPES[v.type] || TYPES.other)[1],
-                        marginTop: 2,
                       }}
                     >
                       {(TYPES[v.type] || TYPES.other)[0]}
-                    </Text>
-                    {!!v.items?.[0]?.description &&
-                      !v.items.some((x: any) => x.kind === 'product') && (
-                        <Text style={S.small} numberOfLines={1}>
-                          {v.items[0].description}
-                        </Text>
-                      )}
-                  </View>
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    <Text style={[S.h2, { color: C.primary }]}>
-                      {inr(v.totalAmount, 2)}
-                    </Text>
-                    <Pill value={v.status} />
-                  </View>
-                </View>
-                {v.items?.some((x: any) => x.kind === 'product') && (
-                  <View
-                    style={{
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 6,
-                      marginTop: 10,
-                    }}
-                  >
-                    {v.items
-                      .filter((x: any) => x.kind === 'product')
-                      .slice(0, 4)
-                      .map((x: any, i: number) => (
-                        <Thumb
-                          key={i}
-                          uri={x.photo}
-                          name={x.description}
-                          size={34}
-                        />
-                      ))}
-                    <Text style={[S.small, { flex: 1 }]} numberOfLines={2}>
-                      {v.items
-                        .filter((x: any) => x.kind === 'product')
-                        .map((x: any) => `${x.description} ×${x.quantity}`)
-                        .join(', ')}
-                    </Text>
-                  </View>
-                )}
-                <View
-                  style={{
-                    height: 6,
-                    borderRadius: 3,
-                    backgroundColor: '#E5E7EB',
-                    marginTop: 10,
-                    overflow: 'hidden',
-                  }}
-                >
-                  <View
-                    style={{
-                      height: '100%',
-                      width: `${pct}%`,
-                      backgroundColor:
-                        v.status === 'paid' ? C.success : C.warning,
-                    }}
-                  />
-                </View>
-                <View style={[S.rowBetween, { marginTop: 6 }]}>
-                  <Text style={S.small}>
-                    Paid{' '}
-                    <Text style={{ color: C.black, fontFamily: 'DMSans-Bold' }}>
-                      {inr(v.paidAmount, 2)}
-                    </Text>
-                  </Text>
-                  {v.balance > 0 && (
-                    <Text style={[S.small, { color: C.danger }]}>
-                      Balance{' '}
-                      <Text style={{ fontFamily: 'DMSans-Bold' }}>
+                    </Text>,
+                  ],
+                  ['Total', inr(v.totalAmount, 2)],
+                  ['Paid', inr(v.paidAmount, 2)],
+                  [
+                    'Balance',
+                    v.balance > 0 ? (
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          color: C.danger,
+                          fontFamily: 'DMSans-Bold',
+                        }}
+                      >
                         {inr(v.balance, 2)}
                       </Text>
-                      {v.dueDate ? ` · due ${fmtDate(v.dueDate)}` : ''}
-                    </Text>
-                  )}
-                </View>
-              </TouchableOpacity>
-              {(open || v.paidAmount > 0) && (
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'flex-end',
-                    marginTop: 4,
-                  }}
-                >
-                  {open && canCreate && (
-                    <IconBtn
-                      icon={Wallet}
-                      label="Collect payment"
-                      color={C.primary}
-                      onPress={() => setPay({ inv: v, mode: 'pay' })}
-                    />
-                  )}
-                  {open && v.memberId && canCreate && (
-                    <IconBtn
-                      icon={Send}
-                      label="Pay link"
-                      color="#25D366"
-                      onPress={() => sendLink(v)}
-                    />
-                  )}
-                  {v.paidAmount > 0 &&
-                    ['paid', 'partial'].includes(v.status) &&
-                    owner && (
-                      <IconBtn
-                        icon={Undo2}
-                        label="Refund"
-                        onPress={() => setPay({ inv: v, mode: 'refund' })}
-                      />
-                    )}
-                  {v.status === 'pending' && owner && (
-                    <IconBtn
-                      icon={Ban}
-                      label="Void"
-                      color={C.danger}
-                      onPress={() => voidInv(v)}
-                    />
-                  )}
-                </View>
-              )}
-            </RCard>
-          );
-        })
+                    ) : null,
+                  ],
+                  [
+                    'Due date',
+                    v.balance > 0 && v.dueDate ? fmtDate(v.dueDate) : '',
+                  ],
+                  [
+                    products.length ? 'Items' : 'For',
+                    products.length
+                      ? products
+                          .map((x: any) => `${x.description} ×${x.quantity}`)
+                          .join(', ')
+                      : v.items?.[0]?.description,
+                  ],
+                ]}
+              />
+            );
+          })}
+          <TableFoot />
+        </>
       )}
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
 

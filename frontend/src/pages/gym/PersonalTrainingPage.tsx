@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -58,7 +59,9 @@ export default function PersonalTrainingPage() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["pt", status],
-    queryFn: () => gym.pt.list({ status }),
+    queryFn: async () => ({
+      data: await fetchAllPages((pg) => gym.pt.list({ status, ...pg })),
+    }),
   });
   const { data: comm } = useQuery({
     queryKey: ["pt-comm"],
@@ -225,7 +228,11 @@ export default function PersonalTrainingPage() {
                 can("PersonalTraining", "create") ? importRow : undefined
               }
               onImported={refresh}
-              add={can("PersonalTraining", "create") ? { label: "Sell package", onClick: () => setSell(true) } : undefined}
+              add={
+                can("PersonalTraining", "create")
+                  ? { label: "Sell package", onClick: () => setSell(true) }
+                  : undefined
+              }
             />
           </div>
         )}

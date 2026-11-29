@@ -167,21 +167,17 @@ async function refresh(req, res) {
     }).select("+refreshHash +prevRefreshHash"));
   if (!s || s.refreshHash !== h) {
     if (s) await s.deleteOne();
-    return res
-      .status(401)
-      .json({
-        success: false,
-        message: "Session expired, please sign in again",
-      });
+    return res.status(401).json({
+      success: false,
+      message: "Session expired, please sign in again",
+    });
   }
   if (!s.refreshExpiresAt || s.refreshExpiresAt < new Date()) {
     await s.deleteOne();
-    return res
-      .status(401)
-      .json({
-        success: false,
-        message: "Session expired, please sign in again",
-      });
+    return res.status(401).json({
+      success: false,
+      message: "Session expired, please sign in again",
+    });
   }
   s.lastActiveAt = new Date();
   await s.save();

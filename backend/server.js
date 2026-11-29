@@ -119,11 +119,6 @@ app.post(
   express.raw({ type: "*/*", limit: "1mb" }),
   require("./utils/paymentReconcile").cashfreeWebhook,
 );
-app.use(
-  "/api/webhooks/razorpay/:tenantId",
-  express.raw({ type: "*/*", limit: "1mb" }),
-  require("./utils/razorpayWebhook"),
-);
 
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true, limit: "5mb" }));
@@ -199,7 +194,6 @@ app.use("/api/users", require("./routes/userRoutes"));
 app.use("/api/branches", require("./routes/branchRoutes"));
 app.use("/api/members", require("./routes/memberRoutes"));
 app.use("/api/privacy", require("./routes/privacyRoutes"));
-app.use("/api/autopay", require("./routes/autopayRoutes"));
 app.use("/api/reminders", require("./routes/reminderRoutes"));
 app.use("/api/wallet", require("./routes/walletRoutes"));
 app.use("/api/trash", require("./routes/trashRoutes"));

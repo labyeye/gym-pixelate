@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -193,7 +194,9 @@ export function PurchasesTab({ products }: { products: any[] }) {
           <>
             <ExportImport
               name="purchases"
-              rows={rows}
+              fetchRows={() =>
+                fetchAllPages((pg) => gym.purchases.list({ ...params, ...pg }))
+              }
               cols={[
                 { header: "PO no", value: (p: any) => p.poNumber },
                 { header: "GRN no", value: (p: any) => p.grnNumber },
@@ -580,9 +583,8 @@ export function SalesTab() {
         right={
           <ExportImport
             name="pos_sales"
-            fetchRows={async () =>
-              (await gym.products.sales({ ...params, page: 1, limit: 5000 }))
-                .data
+            fetchRows={() =>
+              fetchAllPages((pg) => gym.products.sales({ ...params, ...pg }))
             }
             cols={[
               { header: "Invoice no", value: (v: any) => v.invoiceNumber },

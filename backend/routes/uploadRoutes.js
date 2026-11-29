@@ -47,12 +47,10 @@ const verifySignature = (req, res, next) => {
   }
   if (!ok) {
     fs.unlink(req.file.path, () => {});
-    return res
-      .status(400)
-      .json({
-        success: false,
-        message: "That file is not a valid photo or PDF",
-      });
+    return res.status(400).json({
+      success: false,
+      message: "That file is not a valid photo or PDF",
+    });
   }
   next();
 };
@@ -88,15 +86,13 @@ router.post(
   (req, res, next) => {
     billUpload.single("file")(req, res, (err) => {
       if (err)
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              err.code === "LIMIT_FILE_SIZE"
-                ? "File is too large (max 8 MB)"
-                : err.message,
-          });
+        return res.status(400).json({
+          success: false,
+          message:
+            err.code === "LIMIT_FILE_SIZE"
+              ? "File is too large (max 8 MB)"
+              : err.message,
+        });
       next();
     });
   },
@@ -119,15 +115,13 @@ router.post(
   (req, res, next) => {
     upload.single("file")(req, res, (err) => {
       if (err)
-        return res
-          .status(400)
-          .json({
-            success: false,
-            message:
-              err.code === "LIMIT_FILE_SIZE"
-                ? "Photo is too large (max 8 MB)"
-                : err.message,
-          });
+        return res.status(400).json({
+          success: false,
+          message:
+            err.code === "LIMIT_FILE_SIZE"
+              ? "Photo is too large (max 8 MB)"
+              : err.message,
+        });
       next();
     });
   },

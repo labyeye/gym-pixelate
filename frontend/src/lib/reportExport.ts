@@ -45,9 +45,14 @@ export function estimateWidth(headers: string[], rows: ReportSpec["rows"]) {
 }
 
 /** Smallest page the table fits on, or null when it is too wide even for A3 landscape. */
-export function suggestPage(headers: string[], rows: ReportSpec["rows"]): PageSize | null {
+export function suggestPage(
+  headers: string[],
+  rows: ReportSpec["rows"],
+): PageSize | null {
   const w = estimateWidth(headers, rows);
-  return (Object.keys(PAGE_PX) as PageSize[]).find((p) => w <= PAGE_PX[p]) ?? null;
+  return (
+    (Object.keys(PAGE_PX) as PageSize[]).find((p) => w <= PAGE_PX[p]) ?? null
+  );
 }
 
 export function exportCSV({ headers, rows, filename }: ReportSpec) {

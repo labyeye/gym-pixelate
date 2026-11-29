@@ -27,7 +27,8 @@ const payments = (m, from, groupBy) =>
     { $group: { _id: groupBy, value: { $sum: "$payments.amount" } } },
     { $sort: { _id: 1 } },
   ]);
-const rows = (a) => a.map((r) => ({ label: String(r._id ?? "unknown"), value: r.value }));
+const rows = (a) =>
+  a.map((r) => ({ label: String(r._id ?? "unknown"), value: r.value }));
 const dateKey = (f) => ({
   $dateToString: { format: f, date: "$payments.paidAt", timezone: TZ },
 });
@@ -37,10 +38,22 @@ const CATEGORIES = {
     const now = new Date();
     const [daily, monthly, method] = await Promise.all([
       payments(m, istDayStart(addDays(now, -29)), dateKey("%Y-%m-%d")),
-      payments(m, new Date(now.getFullYear(), now.getMonth() - 11, 1), dateKey("%Y-%m")),
-      payments(m, new Date(now.getFullYear(), now.getMonth() - 11, 1), "$payments.method"),
+      payments(
+        m,
+        new Date(now.getFullYear(), now.getMonth() - 11, 1),
+        dateKey("%Y-%m"),
+      ),
+      payments(
+        m,
+        new Date(now.getFullYear(), now.getMonth() - 11, 1),
+        "$payments.method",
+      ),
     ]);
-    return { daily: rows(daily), monthly: rows(monthly), byMethod: rows(method) };
+    return {
+      daily: rows(daily),
+      monthly: rows(monthly),
+      byMethod: rows(method),
+    };
   },
 
   async members(m) {
@@ -57,7 +70,13 @@ const CATEGORIES = {
         { $match: { ...live, createdAt: { $gte: since } } },
         {
           $group: {
-            _id: { $dateToString: { format: "%Y-%m", date: "$createdAt", timezone: TZ } },
+            _id: {
+              $dateToString: {
+                format: "%Y-%m",
+                date: "$createdAt",
+                timezone: TZ,
+              },
+            },
             value: { $sum: 1 },
           },
         },
@@ -66,19 +85,34 @@ const CATEGORIES = {
       g({ $ifNull: ["$gender", "unknown"] }),
       g({ $cond: [{ $in: ["$source", ["", null]] }, "unknown", "$source"] }),
       g("$status"),
-      Member.find({ ...live, dob: { $exists: true } }).select("dob").lean(),
+      Member.find({ ...live, dob: { $exists: true } })
+        .select("dob")
+        .lean(),
     ]);
     const bands = { "<18": 0, "18-25": 0, "26-35": 0, "36-45": 0, "46+": 0 };
     for (const { dob } of ages) {
       const a = (Date.now() - new Date(dob)) / 31557600000;
-      bands[a < 18 ? "<18" : a <= 25 ? "18-25" : a <= 35 ? "26-35" : a <= 45 ? "36-45" : "46+"]++;
+      bands[
+        a < 18
+          ? "<18"
+          : a <= 25
+            ? "18-25"
+            : a <= 35
+              ? "26-35"
+              : a <= 45
+                ? "36-45"
+                : "46+"
+      ]++;
     }
     return {
       growth: rows(growth),
       gender: rows(gender),
       source: top(rows(source)),
       status: rows(status),
-      ageBands: Object.entries(bands).map(([label, value]) => ({ label, value })),
+      ageBands: Object.entries(bands).map(([label, value]) => ({
+        label,
+        value,
+      })),
     };
   },
 
@@ -100,7 +134,10 @@ const CATEGORIES = {
       revenue: agg.map((r) => ({ label: r._id, value: r.revenue })),
       renewalMix: [
         { label: "Renewals", value: agg.reduce((n, r) => n + r.renewals, 0) },
-        { label: "New joins", value: agg.reduce((n, r) => n + r.members - r.renewals, 0) },
+        {
+          label: "New joins",
+          value: agg.reduce((n, r) => n + r.members - r.renewals, 0),
+        },
       ],
     };
   },
@@ -112,7 +149,13 @@ const CATEGORIES = {
     const paid = await Invoice.aggregate([
       { $match: { ...m, status: { $ne: "cancelled" } } },
       { $unwind: "$payments" },
-      { $group: { _id: null, total: { $sum: "$payments.amount" }, members: { $addToSet: "$memberId" } } },
+      {
+        $group: {
+          _id: null,
+          total: { $sum: "$payments.amount" },
+          members: { $addToSet: "$memberId" },
+        },
+      },
     ]);
     return {
       churn: churn(memberships),
@@ -136,7 +179,8 @@ const CATEGORIES = {
       const k = d.toISOString().slice(0, 10);
       day[k] = (day[k] || 0) + 1;
       if (a.checkIn) hr[Number(a.checkIn.slice(0, 2))]++;
-      mode[a.verifyMode || "manual"] = (mode[a.verifyMode || "manual"] || 0) + 1;
+      mode[a.verifyMode || "manual"] =
+        (mode[a.verifyMode || "manual"] || 0) + 1;
     }
     const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     return {
@@ -145,7 +189,9 @@ const CATEGORIES = {
       byHour: hr
         .map((value, h) => ({ label: `${h}:00`, value }))
         .filter((_, h) => h >= 4 && h <= 23),
-      daily: Object.entries(day).sort().map(([label, value]) => ({ label, value })),
+      daily: Object.entries(day)
+        .sort()
+        .map(([label, value]) => ({ label, value })),
       byMode: Object.entries(mode).map(([label, value]) => ({ label, value })),
     };
   },
@@ -164,11 +210,28 @@ const CATEGORIES = {
         { $group: { _id: "$branchId", value: { $sum: "$payments.amount" } } },
       ]),
       Member.aggregate([
-        { $match: { ...m, deletedAt: { $exists: false }, city: { $nin: ["", null] } } },
-        { $group: { _id: { $toLower: { $trim: { input: "$city" } } }, value: { $sum: 1 } } },
+        {
+          $match: {
+            ...m,
+            deletedAt: { $exists: false },
+            city: { $nin: ["", null] },
+          },
+        },
+        {
+          $group: {
+            _id: { $toLower: { $trim: { input: "$city" } } },
+            value: { $sum: 1 },
+          },
+        },
       ]),
       Member.aggregate([
-        { $match: { ...m, deletedAt: { $exists: false }, pincode: { $nin: ["", null] } } },
+        {
+          $match: {
+            ...m,
+            deletedAt: { $exists: false },
+            pincode: { $nin: ["", null] },
+          },
+        },
         { $group: { _id: "$pincode", value: { $sum: 1 } } },
       ]),
     ]);
@@ -192,7 +255,9 @@ const analytics = asyncHandler(async (req, res) => {
   const fn = CATEGORIES[req.query.category];
   if (!fn) {
     res.status(400);
-    throw new Error(`category must be one of ${Object.keys(CATEGORIES).join(", ")}`);
+    throw new Error(
+      `category must be one of ${Object.keys(CATEGORIES).join(", ")}`,
+    );
   }
   res.json({ success: true, data: await fn(scope(req)) });
 });

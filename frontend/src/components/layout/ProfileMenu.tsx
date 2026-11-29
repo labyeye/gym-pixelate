@@ -69,7 +69,8 @@ export function ProfileMenu() {
             className={`flex items-center gap-1 border-2 border-black px-1.5 py-0.5 text-[11px] font-bold text-white ${credits?.zero ? "bg-red-600" : credits?.low ? "bg-[#FA731C]" : "bg-[#00A878]"}`}
             title="WhatsApp credits"
           >
-            <Coins className="w-3 h-3" /> <AnimatedValue value={fmtCredits(credits?.total)} />
+            <Coins className="w-3 h-3" />{" "}
+            <AnimatedValue value={fmtCredits(credits?.total)} />
           </span>
         )}
         <ChevronDown

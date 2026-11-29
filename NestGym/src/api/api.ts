@@ -91,12 +91,12 @@ const statusMsg = (s: number) =>
   s === 429
     ? 'Too many attempts. Please wait a minute and try again.'
     : s === 403
-    ? 'You do not have permission to do this.'
-    : s === 404
-    ? 'We could not find what you were looking for.'
-    : s >= 500
-    ? 'Something went wrong on our side. Please try again in a moment.'
-    : 'Something went wrong. Please try again.';
+      ? 'You do not have permission to do this.'
+      : s === 404
+        ? 'We could not find what you were looking for.'
+        : s >= 500
+          ? 'Something went wrong on our side. Please try again in a moment.'
+          : 'Something went wrong. Please try again.';
 
 const TIMEOUT_MS = 20_000;
 

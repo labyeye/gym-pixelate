@@ -29,21 +29,11 @@ import {
   titleCase,
 } from "@/components/gym/kit";
 import { cn } from "@/lib/utils";
+import UpiPay from "@/components/gym/UpiPay";
 
 const get = (u: string) => request<any>(`/portal${u}`);
 const post = (u: string, b: any = {}) =>
   request<any>(`/portal${u}`, { method: "POST", body: JSON.stringify(b) });
-
-function loadRazorpay(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if ((window as any).Razorpay) return resolve(true);
-    const s = document.createElement("script");
-    s.src = "https://checkout.razorpay.com/v1/checkout.js";
-    s.onload = () => resolve(true);
-    s.onerror = () => resolve(false);
-    document.body.appendChild(s);
-  });
-}
 
 const TABS = [
   { id: "home", label: "Home", icon: Home },
@@ -56,7 +46,7 @@ const TABS = [
 export default function MemberPortal() {
   const { logout } = useAuth();
   const notify = useNotify();
-  const { confirm } = useConfirm();
+  const { confirm, prompt: askText } = useConfirm();
   const qc = useQueryClient();
   const [tab, setTab] = useState("home");
   const [paying, setPaying] = useState("");
@@ -158,39 +148,12 @@ export default function MemberPortal() {
   const o = ov.data?.data;
   const refresh = () => qc.invalidateQueries();
 
+  // UPI straight to the gym: show QR / pay button; the desk marks it paid once the money lands
+  const [upi, setUpi] = useState<any>(null);
   const payOnline = async (invoice: any) => {
     try {
       setPaying(invoice._id);
-      if (!(await loadRazorpay()))
-        throw new Error("Could not load the payment window.");
-      const r = await post(`/invoices/${invoice._id}/pay`);
-      const d = r.data;
-      new (window as any).Razorpay({
-        key: d.key,
-        amount: d.amount,
-        currency: d.currency,
-        order_id: d.orderId,
-        name: o?.gym?.name || "Gym",
-        description: `Invoice ${d.invoiceNumber}`,
-        prefill: { name: d.name, contact: d.phone, email: d.email },
-        theme: { color: "#024BAB" },
-        handler: async (res: any) => {
-          try {
-            await post(`/invoices/${invoice._id}/verify`, {
-              razorpayOrderId: res.razorpay_order_id,
-              razorpayPaymentId: res.razorpay_payment_id,
-              razorpaySignature: res.razorpay_signature,
-            });
-            notify.success("Payment received", "Thank you!");
-            refresh();
-          } catch (e: any) {
-            notify.error(
-              "We could not confirm the payment",
-              `${e.message}. If money was deducted, show this to the front desk.`,
-            );
-          }
-        },
-      }).open();
+      setUpi((await get(`/invoices/${invoice._id}/pay`)).data);
     } catch (e: any) {
       notify.error("Could not start payment", e.message);
     } finally {
@@ -210,48 +173,28 @@ export default function MemberPortal() {
       notify.error("Could not book", e.message);
     }
   };
-  // paid drop-in: Razorpay (gym's own account) -> verify -> the server books the seat
+  // paid drop-in: book now, the fee is added to Bills and paid by UPI (or at the desk)
   const payClass = async (s: any) => {
     try {
       setPaying(s.classId + s.sessionDate);
-      if (!(await loadRazorpay()))
-        throw new Error("Could not load the payment window.");
-      const r = await post("/classes/pay-order", {
+      const r = await post("/classes/book-paid", {
         classId: s.classId,
         sessionDate: s.sessionDate,
       });
-      const d = r.data;
-      new (window as any).Razorpay({
-        key: d.key,
-        amount: d.amount,
-        currency: d.currency,
-        order_id: d.orderId,
-        name: o?.gym?.name || "Gym",
-        description: d.description,
-        prefill: { name: d.name, contact: d.phone, email: d.email },
-        theme: { color: "#024BAB" },
-        handler: async (res: any) => {
-          try {
-            const v = await post("/classes/pay-verify", {
-              razorpayOrderId: res.razorpay_order_id,
-              razorpayPaymentId: res.razorpay_payment_id,
-              razorpaySignature: res.razorpay_signature,
-            });
-            notify.success(
-              v.waitlisted ? "Paid — added to waitlist" : "Paid & booked!",
-              s.name,
-            );
-            refresh();
-          } catch (e: any) {
-            notify.error(
-              "We could not confirm the payment",
-              `${e.message}. If money was deducted, show this to the front desk.`,
-            );
-          }
-        },
-      }).open();
+      notify.success(
+        r.waitlisted ? "Added to waitlist" : "Booked!",
+        `Pay ${inr(r.invoice.totalAmount)} from Bills or at the desk.`,
+      );
+      refresh();
+      if (r.upiUri)
+        setUpi({
+          upiUri: r.upiUri,
+          upiId: o?.gym?.upiId,
+          amount: r.invoice.totalAmount,
+          invoiceNumber: r.invoice.invoiceNumber,
+        });
     } catch (e: any) {
-      notify.error("Could not start payment", e.message);
+      notify.error("Could not book", e.message);
     } finally {
       setPaying("");
     }
@@ -500,13 +443,18 @@ export default function MemberPortal() {
                     key={n}
                     className="w-9 h-9 border-2 border-black font-black text-sm hover:bg-[#FA731C] hover:text-white"
                     onClick={async () => {
+                      const comment = await askText({
+                        title: `You rated us ${n}/10`,
+                        label: "Anything we could do better? (optional)",
+                        placeholder: "Your feedback",
+                        confirmText: "Send",
+                        cancelText: "Skip",
+                        required: false,
+                      });
                       try {
                         await post("/feedback", {
                           score: n,
-                          comment:
-                            window.prompt(
-                              "Anything we could do better? (optional)",
-                            ) || "",
+                          comment: comment || "",
                         });
                         notify.success("Thanks for the feedback!");
                       } catch (e: any) {
@@ -562,7 +510,7 @@ export default function MemberPortal() {
                         busy={paying === i._id}
                         onClick={() => payOnline(i)}
                       >
-                        <CreditCard className="w-4 h-4" /> Pay online
+                        <CreditCard className="w-4 h-4" /> Pay by UPI
                       </Btn>
                     ) : (
                       <span className="text-xs font-black uppercase text-black/40">
@@ -641,12 +589,10 @@ export default function MemberPortal() {
                     className="!py-1.5 !px-3 text-xs"
                     color="#00A070"
                     busy={paying === s.classId + s.sessionDate}
-                    disabled={!ses.data?.onlinePayments || !s.hasMembership}
+                    disabled={!s.hasMembership}
                     onClick={() => payClass(s)}
                   >
-                    {ses.data?.onlinePayments
-                      ? `Pay ₹${s.price} & ${s.seatsLeft ? "book" : "waitlist"}`
-                      : `₹${s.price} — pay at desk`}
+                    {`${s.seatsLeft ? "Book" : "Waitlist"} · ₹${s.price}`}
                   </Btn>
                 ) : (
                   <Btn
@@ -780,7 +726,10 @@ export default function MemberPortal() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+      <nav
+        className="fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white grid"
+        style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -796,6 +745,16 @@ export default function MemberPortal() {
         ))}
       </nav>
 
+      <Modal
+        open={!!upi}
+        title={upi ? `Pay ${inr(upi.amount)}` : ""}
+        subtitle={upi?.invoiceNumber ? `Invoice ${upi.invoiceNumber}` : undefined}
+        onClose={() => setUpi(null)}
+      >
+        {upi && (
+          <UpiPay uri={upi.upiUri} upiId={upi.upiId} gymName={o?.gym?.name} />
+        )}
+      </Modal>
       <Modal
         open={!!log}
         title="Log a check-in"

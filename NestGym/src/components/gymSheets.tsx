@@ -131,14 +131,14 @@ export function SellMembershipSheet({
     };
   }, [plan, discount, admission, member, m0, mode, quote]);
 
-  const payNow = pay === '' ? calc?.total ?? 0 : Number(pay);
+  const payNow = pay === '' ? (calc?.total ?? 0) : Number(pay);
   const balance = calc ? Math.max(0, r2(calc.total - payNow)) : 0;
   const title =
     mode === 'renew'
       ? 'Renew membership'
       : mode === 'upgrade'
-      ? 'Upgrade membership'
-      : 'Sell membership';
+        ? 'Upgrade membership'
+        : 'Sell membership';
 
   const submit = async () => {
     if (!member && mode === 'sell') return notify.error('Pick a member');
@@ -161,8 +161,8 @@ export function SellMembershipSheet({
         mode === 'renew'
           ? await gym.memberships.renew(membership._id, body)
           : mode === 'upgrade'
-          ? await gym.memberships.upgrade(membership._id, body)
-          : await gym.memberships.create({ ...body, memberId: member._id });
+            ? await gym.memberships.upgrade(membership._id, body)
+            : await gym.memberships.create({ ...body, memberId: member._id });
       setDone(res);
       notify.success(
         'Done',
@@ -268,17 +268,17 @@ export function SellMembershipSheet({
                 {blocked
                   ? 'This membership was bought more than 24 hours ago. Only the gym owner or a manager can change the plan.'
                   : quote.withinWindow
-                  ? `Within 24 hours of buying: ${inr(
-                      quote.credit,
-                      2,
-                    )} already paid is credited in full. Collect only ${inr(
-                      quote.payable,
-                      2,
-                    )}.`
-                  : `After 24 hours: credit is the unused days of the old plan (${inr(
-                      quote.credit,
-                      2,
-                    )}). Collect ${inr(quote.payable, 2)}.`}
+                    ? `Within 24 hours of buying: ${inr(
+                        quote.credit,
+                        2,
+                      )} already paid is credited in full. Collect only ${inr(
+                        quote.payable,
+                        2,
+                      )}.`
+                    : `After 24 hours: credit is the unused days of the old plan (${inr(
+                        quote.credit,
+                        2,
+                      )}). Collect ${inr(quote.payable, 2)}.`}
               </Text>
             </View>
           )}
@@ -559,8 +559,8 @@ export function MembershipActionSheet({
         action === 'freeze'
           ? 'Membership frozen'
           : action === 'cancel'
-          ? 'Membership cancelled'
-          : 'Membership transferred',
+            ? 'Membership cancelled'
+            : 'Membership transferred',
       );
       onClose(true);
     } catch (e: any) {
@@ -573,8 +573,8 @@ export function MembershipActionSheet({
     action === 'freeze'
       ? 'Freeze membership'
       : action === 'cancel'
-      ? 'Cancel membership'
-      : 'Transfer membership';
+        ? 'Cancel membership'
+        : 'Transfer membership';
   return (
     <Sheet
       visible={!!membership && !!action}

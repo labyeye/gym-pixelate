@@ -250,7 +250,12 @@ async function createTopup(user, packId) {
     amount: total,
     receipt: `cr_${String(user.tenantId).slice(-10)}_${Date.now()}`,
     notes: { kind: "credits", tenantId: String(user.tenantId) },
-    customer: { id: user.tenantId, name: user.name, email: user.email, phone: user.phone },
+    customer: {
+      id: user.tenantId,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+    },
   });
   await CreditTopup.create({
     tenantId: user.tenantId,

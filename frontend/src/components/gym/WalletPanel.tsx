@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/services/api";
-import { useNotify } from "@/components/ui/Notification";
+import { useConfirm, useNotify } from "@/components/ui/Notification";
 import { Btn, Panel, fmtDate, inr } from "@/components/gym/kit";
 
 // Member wallet: balance, history, manual credit and "pay this invoice from the wallet".
@@ -12,6 +12,7 @@ export default function WalletPanel({
   invoices: any[];
 }) {
   const notify = useNotify();
+  const { prompt } = useConfirm();
   const qc = useQueryClient();
   const q = useQuery({
     queryKey: ["wallet", member._id],
@@ -46,14 +47,24 @@ export default function WalletPanel({
         <div className="flex flex-wrap gap-2">
           <Btn
             light
-            onClick={() => {
-              const amount = Number(
-                window.prompt("Amount to add to the wallet (Rs):"),
-              );
-              const note = amount
-                ? window.prompt("Reason (shown in history):")
-                : "";
-              if (amount && note)
+            onClick={async () => {
+              const a = await prompt({
+                title: "Add wallet credit",
+                message: `${member.name}'s wallet balance is ${inr(balance)}. Use a minus amount to take credit back.`,
+                label: "Amount (₹)",
+                type: "number",
+                placeholder: "500",
+                confirmText: "Next",
+              });
+              const amount = Number(a);
+              if (!amount) return;
+              const note = await prompt({
+                title: `Reason for ${inr(amount)}`,
+                label: "Shown in the wallet history",
+                placeholder: "e.g. Referral bonus, goodwill credit",
+                confirmText: "Add credit",
+              });
+              if (note)
                 run(() => post("adjust", { amount, note }), "Wallet updated");
             }}
           >
@@ -61,15 +72,18 @@ export default function WalletPanel({
           </Btn>
           {due && balance > 0 && (
             <Btn
-              onClick={() => {
+              onClick={async () => {
                 const max = Math.min(balance, due.totalAmount - due.paidAmount);
-                const amount = Number(
-                  window.prompt(
-                    `Pay invoice ${due.invoiceNumber} from the wallet (max ${max}):`,
-                    String(max),
-                  ),
-                );
-                if (amount)
+                const a = await prompt({
+                  title: `Pay ${due.invoiceNumber} from wallet`,
+                  message: `You can use up to ${inr(max)}.`,
+                  label: "Amount (₹)",
+                  type: "number",
+                  defaultValue: String(max),
+                  confirmText: "Pay",
+                });
+                const amount = Math.min(Number(a), max);
+                if (amount > 0)
                   run(
                     () => post("apply", { invoiceId: due._id, amount }),
                     "Paid from wallet",

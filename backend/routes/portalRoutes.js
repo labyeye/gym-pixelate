@@ -12,7 +12,12 @@ router.use(protect);
 const needModule = (key) => async (req, res, next) => {
   const s = await Setting.findOne({}).select("modules").lean();
   if (s?.modules?.[key] === true) return next();
-  res.status(403).json({ success: false, message: "This feature is not enabled by your gym" });
+  res
+    .status(403)
+    .json({
+      success: false,
+      message: "This feature is not enabled by your gym",
+    });
 };
 
 router.get("/overview", c.overview);
@@ -24,15 +29,13 @@ router.use("/classes", needModule("classes"));
 router.get("/classes/sessions", c.sessions);
 router.get("/classes/mine", c.myBookings);
 router.post("/classes/book", c.book);
-router.post("/classes/pay-order", c.classPayOrder);
-router.post("/classes/pay-verify", c.classPayVerify);
+router.post("/classes/book-paid", c.classBookPaid);
 router.post("/classes/bookings/:id/cancel", c.cancelBooking);
 router.get("/announcements", c.announcements);
 router.get("/membership/change-options", c.changeOptions);
 router.post("/membership/change", c.changePlan);
 router.get("/membership/renew-options", c.renewOptions);
 router.post("/membership/renew", c.renewPlan);
-router.post("/invoices/:id/pay", c.createPayOrder);
-router.post("/invoices/:id/verify", c.verifyPayment);
+router.get("/invoices/:id/pay", c.payInfo);
 
 module.exports = router;

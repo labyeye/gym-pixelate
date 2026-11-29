@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -87,7 +88,10 @@ export default function PosPage() {
 
   const { data } = useQuery({
     queryKey: ["products", q],
-    queryFn: () => gym.products.list({ q, limit: 100 }),
+    // every product (filtered on screen, and exported in full), not just the first 100
+    queryFn: async () => ({
+      data: await fetchAllPages((pg) => gym.products.list({ q, ...pg })),
+    }),
   });
   const products: any[] = data?.data || [];
   const lines = products.filter((p) => cart[p._id]);
@@ -416,7 +420,17 @@ export default function PosPage() {
                       : undefined
                   }
                   onImported={refresh}
-                  add={can("Products", "create") ? { label: "Add product", onClick: () => { setForm(blank); setEdit("new"); } } : undefined}
+                  add={
+                    can("Products", "create")
+                      ? {
+                          label: "Add product",
+                          onClick: () => {
+                            setForm(blank);
+                            setEdit("new");
+                          },
+                        }
+                      : undefined
+                  }
                 />
               </>
             }

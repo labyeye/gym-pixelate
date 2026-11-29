@@ -27,6 +27,10 @@ import Pop from './motion/Pop';
 import AnimatedValue from './motion/AnimatedValue';
 import AnimatedNumber from './motion/AnimatedNumber';
 import { useReduceMotion } from './motion/useReduceMotion';
+import HeaderIconBtn from './common/HeaderIconBtn';
+import SearchModal from './common/SearchModal';
+import { AlertHost } from './AppAlert';
+export { showAlert, confirmAsync, AlertHost } from './AppAlert';
 
 // stagger cards that mount together: the n-th card mounted within the same burst waits n * 55ms
 let burstN = 0;
@@ -140,6 +144,12 @@ interface ScreenProps {
   refreshing?: boolean;
   onRefresh?: () => void;
   footer?: React.ReactNode;
+  /** NestHR-style header search: icon (with dot when active) that opens a search popup. */
+  search?: {
+    value: string;
+    onChange: (v: string) => void;
+    placeholder?: string;
+  };
 }
 
 export function Screen({
@@ -151,8 +161,10 @@ export function Screen({
   refreshing,
   onRefresh,
   footer,
+  search,
 }: ScreenProps) {
   const nav = useNavigation<any>();
+  const [searchOpen, setSearchOpen] = useState(false);
   const goBack = () =>
     nav.canGoBack() ? nav.goBack() : nav.navigate('Dashboard');
   return (
@@ -171,16 +183,33 @@ export function Screen({
             {title}
           </Text>
         </View>
-        {!!right && (
+        {(!!right || !!search) && (
           <BareCtx.Provider value>
             <View
               style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
             >
+              {!!search && (
+                <HeaderIconBtn
+                  label="Search"
+                  icon={<Search size={22} color={C.black} />}
+                  dot={!!search.value}
+                  onPress={() => setSearchOpen(true)}
+                />
+              )}
               {right}
             </View>
           </BareCtx.Provider>
         )}
       </View>
+      {!!search && (
+        <SearchModal
+          visible={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          value={search.value}
+          onChange={search.onChange}
+          placeholder={search.placeholder}
+        />
+      )}
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
@@ -796,7 +825,7 @@ export function Select({
         >
           {cur
             ? optLabel(cur)
-            : placeholder ?? (label ? `Select ${plain(label)}` : 'Select…')}
+            : (placeholder ?? (label ? `Select ${plain(label)}` : 'Select…'))}
         </Text>
         <ChevronDown size={18} color={C.black} />
       </TouchableOpacity>
@@ -1114,6 +1143,7 @@ export function Sheet({
         </View>
       </KeyboardAvoidingView>
       {visible && <ToastHost />}
+      {visible && <AlertHost />}
     </Modal>
   );
 }

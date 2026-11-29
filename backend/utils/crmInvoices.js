@@ -20,13 +20,19 @@ module.exports = (secretEnv) => {
     const subs = await Subscription.find({ "invoices.0": { $exists: true } })
       .select("tenant invoices")
       .lean();
-    const tenants = await Tenant.find({ _id: { $in: subs.map((s) => s.tenant) } })
+    const tenants = await Tenant.find({
+      _id: { $in: subs.map((s) => s.tenant) },
+    })
       .select("name email ownerUser")
       .lean();
-    const owners = await User.find({ _id: { $in: tenants.map((t) => t.ownerUser) } })
+    const owners = await User.find({
+      _id: { $in: tenants.map((t) => t.ownerUser) },
+    })
       .select("email")
       .lean();
-    const email = Object.fromEntries(owners.map((o) => [String(o._id), o.email]));
+    const email = Object.fromEntries(
+      owners.map((o) => [String(o._id), o.email]),
+    );
     const byId = Object.fromEntries(tenants.map((t) => [String(t._id), t]));
     const invoices = subs
       .flatMap((s) =>

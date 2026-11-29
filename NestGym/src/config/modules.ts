@@ -106,7 +106,14 @@ export const MODULES: GymModule[] = [
 export type ModuleFlags = Record<string, boolean> | null | undefined;
 
 // opt-in modules: off until the owner switches them on (same list as the web app)
-const DEFAULT_OFF = ['classes', 'personalTraining', 'workoutDiet', 'pos', 'coupons', 'lockers'];
+const DEFAULT_OFF = [
+  'classes',
+  'personalTraining',
+  'workoutDiet',
+  'pos',
+  'coupons',
+  'lockers',
+];
 export const moduleOn = (flags: ModuleFlags, key: string) =>
   DEFAULT_OFF.includes(key) ? flags?.[key] === true : flags?.[key] !== false;
 

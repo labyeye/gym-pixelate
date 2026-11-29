@@ -1,3 +1,4 @@
+import { fetchAllPages } from '../../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { Minus, Plus } from 'lucide-react-native';
@@ -19,7 +20,6 @@ import {
   Pill,
   Row,
   Screen,
-  SearchBox,
   Select,
   Sheet,
   StatCard,
@@ -192,7 +192,7 @@ export default function PosScreen() {
         { header: 'Active', value: (p: any) => (p.isActive ? 'Yes' : 'No') },
       ],
       rows: async () =>
-        (await gym.products.list({ q: dq, limit: 1000 })).data || [],
+        await fetchAllPages(pg => gym.products.list({ q: dq, ...pg })),
     });
 
   const low = products.filter(p => p.isActive && p.stock <= p.reorderLevel);
@@ -203,6 +203,11 @@ export default function PosScreen() {
   return (
     <Screen
       title="Shop / POS"
+      search={
+        tab === 'sell' || tab === 'stock'
+          ? { value: q, onChange: setQ, placeholder: 'Search products…' }
+          : undefined
+      }
       refreshing={loading && !!data}
       onRefresh={reload}
       right={
@@ -284,9 +289,6 @@ export default function PosScreen() {
           { id: 'history', label: 'Sales history' },
         ]}
       />
-      {(tab === 'sell' || tab === 'stock') && (
-        <SearchBox value={q} onChange={setQ} placeholder="Search products…" />
-      )}
 
       {tab === 'purchases' ? (
         <PurchasesTab products={products} canWrite={canWrite} />

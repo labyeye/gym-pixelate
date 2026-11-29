@@ -6,7 +6,9 @@ const API_VERSION = "2023-08-01";
 
 const isSandbox = () => process.env.CASHFREE_ENV === "sandbox";
 const baseUrl = () =>
-  isSandbox() ? "https://sandbox.cashfree.com/pg" : "https://api.cashfree.com/pg";
+  isSandbox()
+    ? "https://sandbox.cashfree.com/pg"
+    : "https://api.cashfree.com/pg";
 
 function creds() {
   const id = process.env.CASHFREE_APP_ID;
@@ -41,21 +43,30 @@ async function cf(method, path, body, version = API_VERSION) {
 }
 
 const backendUrl = () =>
-  (process.env.BACKEND_URL || "https://gym-backend.pixelatenest.com").replace(/\/$/, "");
+  (process.env.BACKEND_URL || "https://gym-backend.pixelatenest.com").replace(
+    /\/$/,
+    "",
+  );
 
 /**
  * Create a Cashfree order. `customer` = { id, name, email, phone }. Returns what the checkout needs.
  * Cashfree wants a 10-digit phone, so anything else falls back to a placeholder (the customer still pays normally).
  */
 async function createOrder({ amount, receipt, notes = {}, customer = {} }) {
-  const orderId = receipt || `cf_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
-  const phone = String(customer.phone || "").replace(/\D/g, "").slice(-10);
+  const orderId =
+    receipt || `cf_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
+  const phone = String(customer.phone || "")
+    .replace(/\D/g, "")
+    .slice(-10);
   const order = await cf("POST", "/orders", {
     order_id: orderId,
     order_amount: Math.round(amount * 100) / 100,
     order_currency: "INR",
     customer_details: {
-      customer_id: String(customer.id || "guest").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 50) || "guest",
+      customer_id:
+        String(customer.id || "guest")
+          .replace(/[^a-zA-Z0-9_-]/g, "")
+          .slice(0, 50) || "guest",
       customer_name: customer.name || undefined,
       customer_email: customer.email || undefined,
       customer_phone: phone.length === 10 ? phone : "9999999999",
@@ -79,12 +90,19 @@ async function createOrder({ amount, receipt, notes = {}, customer = {} }) {
  * cannot fake it). Returns { paid, paymentId, amount }.
  */
 async function verifyOrder(orderId) {
-  const payments = await cf("GET", `/orders/${encodeURIComponent(orderId)}/payments`);
+  const payments = await cf(
+    "GET",
+    `/orders/${encodeURIComponent(orderId)}/payments`,
+  );
   const ok = (Array.isArray(payments) ? payments : []).find(
     (p) => p.payment_status === "SUCCESS",
   );
   return ok
-    ? { paid: true, paymentId: String(ok.cf_payment_id), amount: Number(ok.payment_amount) }
+    ? {
+        paid: true,
+        paymentId: String(ok.cf_payment_id),
+        amount: Number(ok.payment_amount),
+      }
     : { paid: false };
 }
 

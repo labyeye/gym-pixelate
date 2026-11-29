@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { FileSpreadsheet, FileText } from 'lucide-react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Check, FileSpreadsheet, FileText } from 'lucide-react-native';
 import { C, FONT, S } from '../theme';
 import { ExportCol, exportExcel, exportPdf } from '../utils/exporters';
 import { Sheet, notify } from './ui';
@@ -22,8 +23,26 @@ export default function ExportSheet({
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState<'' | 'excel' | 'pdf'>('');
+  // columns left out, remembered per export (same as the web)
+  const [hidden, setHidden] = useState<string[]>([]);
+  const storeKey = `nestgym-export-cols:${spec?.name || ''}`;
+  useEffect(() => {
+    if (!spec) return;
+    AsyncStorage.getItem(storeKey)
+      .then(v => setHidden(v ? JSON.parse(v) : []))
+      .catch(() => setHidden([]));
+  }, [spec, storeKey]);
+  const saveHidden = (h: string[]) => {
+    setHidden(h);
+    AsyncStorage.setItem(storeKey, JSON.stringify(h)).catch(() => {});
+  };
+  const cols = (spec?.cols || []).filter(c => !hidden.includes(c.header));
+  const toggle = (h: string) =>
+    saveHidden(hidden.includes(h) ? hidden.filter(x => x !== h) : [...hidden, h]);
+
   const run = async (kind: 'excel' | 'pdf') => {
     if (!spec) return;
+    if (!cols.length) return notify.error('Pick at least one column');
     setBusy(kind);
     try {
       const rows = await spec.rows();
@@ -34,7 +53,7 @@ export default function ExportSheet({
         );
       await (kind === 'excel' ? exportExcel : exportPdf)(
         spec.name,
-        spec.cols,
+        cols,
         rows,
       );
       onClose();
@@ -90,9 +109,70 @@ export default function ExportSheet({
     <Sheet
       visible={!!spec}
       title={`Export ${spec?.name || ''}`}
-      subtitle="Choose a format"
+      subtitle="Pick the columns, then a format"
       onClose={() => !busy && onClose()}
     >
+      <View style={[S.rowBetween, { marginBottom: 8 }]}>
+        <Text style={[S.label]}>
+          Columns ({cols.length}/{spec?.cols.length || 0})
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 14 }}>
+          <Text
+            style={[S.label, { color: C.primary }]}
+            onPress={() => saveHidden([])}
+          >
+            All
+          </Text>
+          <Text
+            style={[S.label, { color: C.primary }]}
+            onPress={() => saveHidden((spec?.cols || []).map(c => c.header))}
+          >
+            None
+          </Text>
+        </View>
+      </View>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          gap: 8,
+          marginBottom: 16,
+        }}
+      >
+        {(spec?.cols || []).map(c => {
+          const on = !hidden.includes(c.header);
+          return (
+            <TouchableOpacity
+              key={c.header}
+              onPress={() => toggle(c.header)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 16,
+                borderWidth: 2,
+                borderColor: on ? C.black : '#D1D5DB',
+                backgroundColor: on ? C.primary : C.white,
+              }}
+            >
+              {on && <Check size={12} color={C.white} />}
+              <Text
+                style={{
+                  fontFamily: FONT.bold,
+                  fontSize: 12,
+                  color: on ? C.white : '#6B7280',
+                }}
+              >
+                {c.header}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
       <Opt
         kind="excel"
         icon={FileSpreadsheet}

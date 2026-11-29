@@ -6,26 +6,16 @@ const StaffLeave = require("../models/StaffLeave");
 const NotificationLog = require("../models/NotificationLog");
 const { runWithTenant } = require("./tenantScope");
 const { parsePhone } = require("./phone");
-const { sendPlatformTemplate } = require("./whatsappOtp");
+const { sendTemplate } = require("./waTemplates");
 const { istDayStart, istHHmm } = require("./gym");
 
 /*
  * Optional staff check-in/out + leave (owner switches it in Settings > Modules > "Staff attendance & leave").
  * WhatsApp messages go on the platform number and use the gym's credits. Each kind has its own owner switch
- * (Setting.reminders.staffCheckin / staffLeave / staffAbsent, all off by default) and an env template with
- * 3 text params [person name, gym name, detail]:
- *   WHATSAPP_STAFF_CHECKIN_TEMPLATE   "Hi {{1}}, you checked {{3}} at {{2}}."        -> staff
- *   WHATSAPP_STAFF_LEAVE_REQUEST_TEMPLATE  "{{1}} asked for leave at {{2}}: {{3}}."   -> owner
- *   WHATSAPP_STAFF_LEAVE_DECISION_TEMPLATE "Hi {{1}}, your leave at {{2}}: {{3}}."    -> staff
- *   WHATSAPP_STAFF_ABSENT_TEMPLATE    "Hi {{1}}, {{2}} has no check-in from you today ({{3}})." -> staff
- * A kind without its template is skipped. Never throws: a WhatsApp problem must not break attendance.
+ * (Setting.reminders.staffCheckin / staffLeave / staffAbsent, all off by default). Templates: waTemplates.js
+ * (staffCheckin / staffLeaveRequest / staffLeaveDecision / staffAbsent / memberCheckin), values [name, gym, detail].
+ * Never throws: a WhatsApp problem must not break attendance.
  */
-const TEMPLATE = {
-  staffCheckin: () => process.env.WHATSAPP_STAFF_CHECKIN_TEMPLATE,
-  staffLeaveRequest: () => process.env.WHATSAPP_STAFF_LEAVE_REQUEST_TEMPLATE,
-  staffLeaveDecision: () => process.env.WHATSAPP_STAFF_LEAVE_DECISION_TEMPLATE,
-  staffAbsent: () => process.env.WHATSAPP_STAFF_ABSENT_TEMPLATE,
-};
 // which Settings.reminders switch controls each message kind
 const SWITCH = {
   staffCheckin: "staffCheckin",
@@ -51,9 +41,7 @@ async function sendStaffWhatsApp(
 ) {
   try {
     s = s || (await getSetting(tenantId));
-    const template = TEMPLATE[kind]();
     if (
-      !template ||
       !s ||
       s.whatsappEnabled === false ||
       !moduleOn(s, role) ||
@@ -66,12 +54,11 @@ async function sendStaffWhatsApp(
       s.companyName ||
       (await Tenant.findById(tenantId).select("name").lean())?.name ||
       "your gym";
-    await sendPlatformTemplate(
+    await sendTemplate(
+      kind,
       phone.e164,
-      template,
-      [toUser.name || "-", gym, detail || "-"],
-      process.env.WHATSAPP_REMINDER_TEMPLATE_LANG || "en",
-      { tenantId, kind },
+      { name: toUser.name || "-", gym, detail: detail || "-" },
+      { tenantId },
     );
     return "sent";
   } catch (e) {
@@ -208,9 +195,7 @@ function startStaffAbsentJob() {
 async function sendMemberWhatsApp(tenantId, member, detail) {
   try {
     const s = await getSetting(tenantId);
-    const template = process.env.WHATSAPP_MEMBER_CHECKIN_TEMPLATE;
     if (
-      !template ||
       !s ||
       s.whatsappEnabled === false ||
       !moduleOn(s, "member") ||
@@ -226,12 +211,11 @@ async function sendMemberWhatsApp(tenantId, member, detail) {
       s.companyName ||
       (await Tenant.findById(tenantId).select("name").lean())?.name ||
       "your gym";
-    await sendPlatformTemplate(
+    await sendTemplate(
+      "memberCheckin",
       phone.e164,
-      template,
-      [member.name || "-", gym, detail],
-      process.env.WHATSAPP_REMINDER_TEMPLATE_LANG || "en",
-      { tenantId, kind: "memberCheckin" },
+      { name: member.name || "-", gym, detail },
+      { tenantId },
     );
     return "sent";
   } catch (e) {

@@ -13,6 +13,11 @@ router
 
 router.get("/:id/pdf", checkPermission("Invoices", "read"), c.getInvoicePdf);
 router.post(
+  "/:id/send-receipt",
+  checkPermission("Invoices", "create"),
+  c.resendReceipt,
+);
+router.post(
   "/:id/payments",
   checkPermission("Invoices", "create"),
   c.addPayment,

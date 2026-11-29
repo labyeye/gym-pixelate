@@ -27,7 +27,11 @@ module.exports = require("./crmTenantAdapter")({
   defaultLimits: { members: 1500, branches: 3, staff: 40 },
   defaultPlan: "nestgym",
   // dashboard prefills "Amount paid" with flat + GST and a 12 month term
-  pricing: { flat: FLAT_YEARLY.nestgym / 100, gstRate: GST_RATE, label: "Nest Gym, per year" },
+  pricing: {
+    flat: FLAT_YEARLY.nestgym / 100,
+    gstRate: GST_RATE,
+    label: "Nest Gym, per year",
+  },
   createTenant: (b, { email, phone }) => ({
     email,
     phone: phone || "",
@@ -52,19 +56,39 @@ module.exports = require("./crmTenantAdapter")({
       nextBillingDate: t.planExpiresAt,
       amount: paid / 100,
       paymentMethod: "crm",
-      invoices: paid > 0
-        ? [{ invoiceNumber, amount: paid, baseAmount: base, gstAmount: paid - base, plan: t.plan, billingCycle: yearly ? "yearly" : "monthly", status: "paid", paidAt: now }]
-        : [],
+      invoices:
+        paid > 0
+          ? [
+              {
+                invoiceNumber,
+                amount: paid,
+                baseAmount: base,
+                gstAmount: paid - base,
+                plan: t.plan,
+                billingCycle: yearly ? "yearly" : "monthly",
+                status: "paid",
+                paidAt: now,
+              },
+            ]
+          : [],
     });
     return invoiceNumber;
   },
   // dashboard "Features" column: GPS-fenced self check-in (+ selfie) from the gym's attendance settings
   features: async (ids) => {
-    const rows = await require("../models/Setting").find({ tenantId: { $in: ids }, "attendanceGeo.enabled": true }).select("tenantId attendanceGeo").lean();
-    return Object.fromEntries(rows.map((s) => [String(s.tenantId), [
-      s.attendanceGeo.lat != null ? "Geo-fence" : "GPS check-in",
-      s.attendanceGeo.requireFace && "Face",
-    ].filter(Boolean)]));
+    const rows = await require("../models/Setting")
+      .find({ tenantId: { $in: ids }, "attendanceGeo.enabled": true })
+      .select("tenantId attendanceGeo")
+      .lean();
+    return Object.fromEntries(
+      rows.map((s) => [
+        String(s.tenantId),
+        [
+          s.attendanceGeo.lat != null ? "Geo-fence" : "GPS check-in",
+          s.attendanceGeo.requireFace && "Face",
+        ].filter(Boolean),
+      ]),
+    );
   },
   usage: (t, users) =>
     `limits: ${t.limits?.members ?? "—"} members · ${t.limits?.branches ?? "—"} branches · ${users} logins`,

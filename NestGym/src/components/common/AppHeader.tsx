@@ -47,49 +47,49 @@ export default function AppHeader({
           },
         ]}
       >
-      <View style={s.row}>
-        <TouchableOpacity onPress={onMenu} hitSlop={10}>
-          <Menu size={24} color={C.black} />
-        </TouchableOpacity>
-        <View style={s.right}>
-          <TouchableOpacity onPress={onSearch} hitSlop={10}>
-            <Search size={24} color={C.black} />
+        <View style={s.row}>
+          <TouchableOpacity onPress={onMenu} hitSlop={10}>
+            <Menu size={24} color={C.black} />
           </TouchableOpacity>
-          <TouchableOpacity onPress={onBell} hitSlop={10}>
-            <Bell size={24} color={C.black} />
-            {unread > 0 && <View style={s.dot} />}
-          </TouchableOpacity>
-          {credits?.metered && (
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Credits')}
-              activeOpacity={0.8}
-              style={[
-                s.pill,
-                credits.zero ? s.pillZero : credits.low ? s.pillLow : null,
-              ]}
-            >
-              <Coins size={13} color={C.white} />
-              <Text style={s.pillText}>{fmtCredits(credits.total)}</Text>
+          <View style={s.right}>
+            <TouchableOpacity onPress={onSearch} hitSlop={10}>
+              <Search size={24} color={C.black} />
             </TouchableOpacity>
-          )}
-          <TouchableOpacity onPress={onAvatar} activeOpacity={0.8}>
-            {avatar ? (
-              <Image source={{ uri: avatar }} style={s.avatar} />
-            ) : (
-              <View style={[s.avatar, s.avatarFb]}>
-                <Text style={s.avatarText}>
-                  {(name || 'U')[0].toUpperCase()}
-                </Text>
-              </View>
+            <TouchableOpacity onPress={onBell} hitSlop={10}>
+              <Bell size={24} color={C.black} />
+              {unread > 0 && <View style={s.dot} />}
+            </TouchableOpacity>
+            {credits?.metered && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Credits')}
+                activeOpacity={0.8}
+                style={[
+                  s.pill,
+                  credits.zero ? s.pillZero : credits.low ? s.pillLow : null,
+                ]}
+              >
+                <Coins size={13} color={C.white} />
+                <Text style={s.pillText}>{fmtCredits(credits.total)}</Text>
+              </TouchableOpacity>
             )}
-          </TouchableOpacity>
+            <TouchableOpacity onPress={onAvatar} activeOpacity={0.8}>
+              {avatar ? (
+                <Image source={{ uri: avatar }} style={s.avatar} />
+              ) : (
+                <View style={[s.avatar, s.avatarFb]}>
+                  <Text style={s.avatarText}>
+                    {(name || 'U')[0].toUpperCase()}
+                  </Text>
+                </View>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
-      </View>
-      <Text style={s.greet}>
-        {greeting}, {first}{' '}
-        <Hand size={14} color="#374151" style={{ marginLeft: 4 }} />
-      </Text>
-      <Text style={s.title}>{title}</Text>
+        <Text style={s.greet}>
+          {greeting}, {first}{' '}
+          <Hand size={14} color="#374151" style={{ marginLeft: 4 }} />
+        </Text>
+        <Text style={s.title}>{title}</Text>
       </View>
     </View>
   );

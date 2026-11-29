@@ -7,7 +7,6 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   StatusBar,
@@ -21,6 +20,7 @@ import { PhoneInput } from '../../components/PhoneInput';
 import PasswordChecklist from '../../components/PasswordChecklist';
 import LegalLinks from '../../components/LegalLinks';
 import { passwordOk } from '../../utils/passwordRules';
+import { showAlert } from '../../components/AppAlert';
 
 const loginAnim = require('../../assets/lottie/login.json');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,19 +39,19 @@ export default function RegisterScreen({ navigation }: any) {
 
   const handleRegister = async () => {
     if (!name.trim() || !email.trim() || !phone.trim() || !password.trim()) {
-      Alert.alert('Validation', 'All fields are required');
+      showAlert('Validation', 'All fields are required');
       return;
     }
     if (name.trim().length < 2) {
-      Alert.alert('Validation', 'Please enter your full name');
+      showAlert('Validation', 'Please enter your full name');
       return;
     }
     if (!EMAIL_RE.test(email.trim())) {
-      Alert.alert('Validation', 'Please enter a valid email address');
+      showAlert('Validation', 'Please enter a valid email address');
       return;
     }
     if (!passwordOk(password)) {
-      Alert.alert(
+      showAlert(
         'Validation',
         'Please meet every point in the password checklist',
       );
@@ -66,7 +66,7 @@ export default function RegisterScreen({ navigation }: any) {
     });
     setLoading(false);
     if (!result.success)
-      Alert.alert(
+      showAlert(
         'Registration Failed',
         result.error || 'Something went wrong',
       );

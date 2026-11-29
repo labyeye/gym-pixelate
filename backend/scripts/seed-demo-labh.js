@@ -813,18 +813,16 @@ const startAt = new Date();
       method: pick(["bank_transfer", "upi", "cash"]),
       recordedBy: owner._id,
     })),
-    ...exp
-      .slice(0, 5)
-      .map(([category, amount, vendor], i) => ({
-        ...base,
-        category,
-        amount,
-        vendor,
-        description: vendor,
-        paidOn: daysAgo(33 + i * 3),
-        method: "bank_transfer",
-        recordedBy: owner._id,
-      })),
+    ...exp.slice(0, 5).map(([category, amount, vendor], i) => ({
+      ...base,
+      category,
+      amount,
+      vendor,
+      description: vendor,
+      paidOn: daysAgo(33 + i * 3),
+      method: "bank_transfer",
+      recordedBy: owner._id,
+    })),
   ]);
   await M.Announcement.insertMany([
     {

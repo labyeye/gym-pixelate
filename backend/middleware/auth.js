@@ -93,14 +93,12 @@ const protect = asyncHandler(async (req, res, next) => {
         !/^\/api\/(auth|legal)(\/|\?|$)/.test(req.originalUrl) &&
         (await mustSetup2fa(user))
       )
-        return res
-          .status(403)
-          .json({
-            success: false,
-            code: "2FA_REQUIRED",
-            message:
-              "Your gym requires two-factor authentication. Turn it on in Security to continue.",
-          });
+        return res.status(403).json({
+          success: false,
+          code: "2FA_REQUIRED",
+          message:
+            "Your gym requires two-factor authentication. Turn it on in Security to continue.",
+        });
       await ensureBranch(req);
       next();
     } catch (e) {

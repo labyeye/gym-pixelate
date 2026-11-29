@@ -4,7 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from './src/contexts/AuthContext';
 import { LockGate } from './src/security/appLock';
 import RootNavigator from './src/navigation/RootNavigator';
-import { ToastHost } from './src/components/ui';
+import { AlertHost, ToastHost } from './src/components/ui';
 import TermsGate from './src/components/TermsGate';
 import AnimatedSplashScreen from './src/screens/AnimatedSplashScreen';
 import { FONT } from './src/theme';
@@ -39,8 +39,9 @@ export default function App() {
         <LockGate>
           <RootNavigator key={rev} />
         </LockGate>
-        <TermsGate onAccepted={() => setRev((n) => n + 1)} />
+        <TermsGate onAccepted={() => setRev(n => n + 1)} />
         <ToastHost />
+        <AlertHost />
       </AuthProvider>
     </SafeAreaProvider>
   );

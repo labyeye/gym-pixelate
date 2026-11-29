@@ -375,7 +375,29 @@ const getInvoicePdf = asyncHandler(async (req, res) => {
   res.send(pdf);
 });
 
+// "Send receipt on WhatsApp" again: the same PDF receipt + approved template, on demand.
+const resendReceipt = asyncHandler(async (req, res) => {
+  const invoice = await Invoice.findById(req.params.id).select(
+    "_id tenantId invoiceNumber",
+  );
+  if (!invoice) throw fail(404, "Invoice not found");
+  const r = await require("../utils/receiptSend").sendReceipt(
+    invoice.tenantId,
+    invoice._id,
+    { manual: true },
+  );
+  if (r.status !== "sent") throw fail(400, r.reason || "Receipt was not sent");
+  log(
+    req,
+    "UPDATE",
+    invoice,
+    `Sent receipt ${invoice.invoiceNumber} on WhatsApp`,
+  );
+  res.json({ success: true, message: "Receipt sent on WhatsApp" });
+});
+
 module.exports = {
+  resendReceipt,
   getInvoices,
   getInvoice,
   createInvoice: createInvoiceHandler,

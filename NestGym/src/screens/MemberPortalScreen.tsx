@@ -1,7 +1,7 @@
 // Member-facing app (role "member"): same data as the web MemberPortal.
 import React, { useState } from 'react';
 import {
-  Alert,
+  Linking,
   RefreshControl,
   ScrollView,
   Text,
@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import RazorpayCheckout from 'react-native-razorpay';
 import {
   CalendarDays,
   CreditCard,
@@ -47,6 +46,7 @@ import {
   RCard,
 } from '../components/ui';
 import { CreditCard as StatCreditCard } from 'lucide-react-native';
+import { showAlert } from '../components/AppAlert';
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home },
@@ -92,7 +92,7 @@ export default function MemberPortalScreen() {
 
   const o = ov.data?.data;
   const confirmLogout = () =>
-    Alert.alert('Sign out?', undefined, [
+    showAlert('Sign out?', undefined, [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Sign out', style: 'destructive', onPress: logout },
     ]);
@@ -110,42 +110,30 @@ export default function MemberPortalScreen() {
     }
   };
   const [paying, setPaying] = useState('');
-  // Same server flow as the web portal: order on the gym's own Razorpay, then signature + amount checked server-side.
+  // UPI straight to the gym: opens GPay / PhonePe / Paytm with the amount filled in; the desk marks it paid
   const payOnline = async (invoice: any) => {
     try {
       setPaying(invoice._id);
-      const d = (await post(`/invoices/${invoice._id}/pay`)).data;
-      const r = await RazorpayCheckout.open({
-        key: d.key,
-        order_id: d.orderId,
-        amount: d.amount,
-        currency: d.currency || 'INR',
-        name: o?.gym?.name || 'Gym',
-        description: `Invoice ${d.invoiceNumber}`,
-        prefill: { name: d.name, contact: d.phone, email: d.email },
-        theme: { color: C.primary },
-      });
-      await post(`/invoices/${invoice._id}/verify`, {
-        razorpayOrderId: r.razorpay_order_id,
-        razorpayPaymentId: r.razorpay_payment_id,
-        razorpaySignature: r.razorpay_signature,
-      });
-      notify.success('Payment received', 'Thank you!');
-      refresh();
+      const d = (await get(`/invoices/${invoice._id}/pay`)).data;
+      try {
+        await Linking.openURL(d.upiUri);
+      } catch {
+        notify.error('No UPI app found', `Pay to UPI ID ${d.upiId} instead.`);
+        return;
+      }
+      notify.success(
+        'After paying',
+        `Send the payment screenshot to ${o?.gym?.name || 'the gym'}. It shows as paid once they confirm.`,
+      );
     } catch (e: any) {
-      // code 0 = the member closed the Razorpay sheet; nothing to report
-      if (e?.code !== 0)
-        notify.error(
-          'Payment failed',
-          e?.description || e?.message || 'Please try again.',
-        );
+      notify.error('Could not start payment', e?.message || 'Please try again.');
     } finally {
       setPaying('');
     }
   };
   const [changing, setChanging] = useState('');
   const renewPlan = (opt: any) =>
-    Alert.alert(
+    showAlert(
       `Renew with ${opt.name}?`,
       `You will be billed ${inr(opt.total)} and the plan starts today.`,
       [
@@ -172,7 +160,7 @@ export default function MemberPortalScreen() {
       ],
     );
   const changePlan = (opt: any) =>
-    Alert.alert(
+    showAlert(
       `Switch to ${opt.name}?`,
       `You pay ${inr(opt.payable)} more. What you already paid is credited.`,
       [
@@ -640,7 +628,7 @@ function PortalBody({
                     <View style={{ marginTop: 10 }}>
                       <Btn
                         color="#00A070"
-                        label={`Pay ${inr(i.balance, 2)} online`}
+                        label={`Pay ${inr(i.balance, 2)} by UPI`}
                         busy={paying === i._id}
                         onPress={() => payOnline(i)}
                       />

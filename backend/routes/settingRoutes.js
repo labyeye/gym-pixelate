@@ -46,11 +46,15 @@ router.post(
   authorize("super_admin", "gym_owner"),
   (req, res, next) =>
     idImage(req, res, (err) =>
-      err ? res.status(400).json({ success: false, message: err.message }) : next(),
+      err
+        ? res.status(400).json({ success: false, message: err.message })
+        : next(),
     ),
   (req, res) => {
     if (!req.file)
-      return res.status(400).json({ success: false, message: "No file uploaded" });
+      return res
+        .status(400)
+        .json({ success: false, message: "No file uploaded" });
     const head = Buffer.alloc(16);
     const fd = fs.openSync(req.file.path, "r");
     fs.readSync(fd, head, 0, 16, 0);
@@ -61,7 +65,10 @@ router.post(
         .status(400)
         .json({ success: false, message: "That file is not a valid image" });
     }
-    res.json({ success: true, url: `/uploads/id-card-images/${req.file.filename}` });
+    res.json({
+      success: true,
+      url: `/uploads/id-card-images/${req.file.filename}`,
+    });
   },
 );
 

@@ -101,7 +101,9 @@ module.exports = (cfg) => {
         "tenantId",
         tenants.map((t) => t._id),
       );
-      const feats = cfg.features ? await cfg.features(tenants.map((t) => t._id)) : null;
+      const feats = cfg.features
+        ? await cfg.features(tenants.map((t) => t._id))
+        : null;
       return tenants.map((t) => ({
         ...(feats && { features: feats[String(t._id)] || [] }),
         id: t._id,
@@ -200,7 +202,13 @@ module.exports = (cfg) => {
               return null;
             })
           : null;
-        return { id: t._id, email, password, validTill: t.planExpiresAt, invoice };
+        return {
+          id: t._id,
+          email,
+          password,
+          validTill: t.planExpiresAt,
+          invoice,
+        };
       } catch (e) {
         if (user) await User.deleteOne({ _id: user._id }).catch(() => {});
         throw e;

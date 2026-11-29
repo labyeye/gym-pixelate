@@ -173,7 +173,11 @@ export default function AttendanceSettings() {
       <section className={box}>
         <h3 className="font-display font-bold text-lg">Biometric devices</h3>
         <p className="text-xs text-gray-600">
-          Fingerprint / face terminals are set up on the <a href="/biometric" className="font-bold text-[#024BAB] underline">Biometric</a> page: locations &amp; devices, ADMS sync steps and activity logs.
+          Fingerprint / face terminals are set up on the{" "}
+          <a href="/biometric" className="font-bold text-[#024BAB] underline">
+            Biometric
+          </a>{" "}
+          page: locations &amp; devices, ADMS sync steps and activity logs.
         </p>
       </section>
     </div>

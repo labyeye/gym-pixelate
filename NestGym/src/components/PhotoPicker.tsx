@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ActionSheetIOS,
-  Alert,
   Image,
   Platform,
   Text,
@@ -15,6 +14,7 @@ import {
 import { uploadPhoto } from '../api/api';
 import { C, FONT } from '../theme';
 import { Btn, Field, notify } from './ui';
+import { showAlert } from './AppAlert';
 
 /**
  * Photo field: take a picture or choose one, it is uploaded to our server and the stored
@@ -68,7 +68,7 @@ export function PhotoPicker({
           },
           i => (i === 1 ? camera() : i === 2 ? gallery() : undefined),
         )
-      : Alert.alert('Add photo', undefined, [
+      : showAlert('Add photo', undefined, [
           { text: 'Take photo', onPress: camera },
           { text: 'Choose from gallery', onPress: gallery },
           { text: 'Cancel', style: 'cancel' },

@@ -312,7 +312,13 @@ export default function InvoiceDesigner({
       addFloat("image", {
         src,
         w,
-        h: Math.min(60, (((w / 100) * pageDims(tpl.theme).w) / ratio / pageDims(tpl.theme).h) * 100),
+        h: Math.min(
+          60,
+          (((w / 100) * pageDims(tpl.theme).w) /
+            ratio /
+            pageDims(tpl.theme).h) *
+            100,
+        ),
         x: 60,
         y: 3,
       });
@@ -489,12 +495,18 @@ export default function InvoiceDesigner({
         >
           <Redo2 className="w-3.5 h-3.5" /> Redo
         </button>
-        <button className={btn} onClick={() => setGallery(true)} title="Ready-made designs in every paper size">
+        <button
+          className={btn}
+          onClick={() => setGallery(true)}
+          title="Ready-made designs in every paper size"
+        >
           <LayoutTemplate className="w-3.5 h-3.5" /> Templates
         </button>
         <select
           value={tpl.theme.page || "A4"}
-          onChange={(e) => setTheme({ page: e.target.value as PageKey }, "t-page")}
+          onChange={(e) =>
+            setTheme({ page: e.target.value as PageKey }, "t-page")
+          }
           className="border-2 border-black px-2 py-1.5 text-xs font-bold bg-white"
           aria-label="Paper size"
           title="Paper size (layout stays; use Templates for a layout made for that size)"

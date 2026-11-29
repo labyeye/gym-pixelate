@@ -459,6 +459,12 @@ export function AnnouncementsPage() {
           type: "checkbox",
           hint: "Show first",
         },
+        {
+          key: "sendWhatsApp",
+          label: "Send on WhatsApp",
+          type: "checkbox",
+          hint: "Messages the chosen audience once, using WhatsApp credits",
+        },
       ]}
     />
   );
@@ -668,7 +674,14 @@ export function EquipmentPage() {
 }
 
 /* ------------------------------------------------------------------ vendors */
-const VENDOR_CATS = ["equipment", "supplements", "cleaning", "repair_service", "merchandise", "other"];
+const VENDOR_CATS = [
+  "equipment",
+  "supplements",
+  "cleaning",
+  "repair_service",
+  "merchandise",
+  "other",
+];
 
 export function VendorsPage() {
   // what was bought from each vendor, matched on the name stored on equipment
@@ -688,7 +701,9 @@ export function VendorsPage() {
   const stat = (r: any) => byVendor.get((r.name || "").trim().toLowerCase());
   const { user } = useAuth();
   // bank details are also stripped by the backend for other roles
-  const money = ["gym_owner", "branch_manager", "accountant"].includes(user?.role || "");
+  const money = ["gym_owner", "branch_manager", "accountant"].includes(
+    user?.role || "",
+  );
   return (
     <ResourcePage<any>
       title="Vendors"
@@ -710,7 +725,9 @@ export function VendorsPage() {
         {
           label: "Category",
           render: (r) => (
-            <span className="text-xs font-bold">{titleCase(r.category || "")}</span>
+            <span className="text-xs font-bold">
+              {titleCase(r.category || "")}
+            </span>
           ),
         },
         {
@@ -726,20 +743,25 @@ export function VendorsPage() {
           label: "Service contact",
           render: (r) =>
             r.serviceContactName || r.serviceContactPhone
-              ? [r.serviceContactName, r.serviceContactPhone].filter(Boolean).join(" · ")
+              ? [r.serviceContactName, r.serviceContactPhone]
+                  .filter(Boolean)
+                  .join(" · ")
               : "—",
         },
         { label: "City", render: (r) => r.city || "—" },
-        { label: "Rating", render: (r) => (r.rating ? "★".repeat(r.rating) : "—") },
+        {
+          label: "Rating",
+          render: (r) => (r.rating ? "★".repeat(r.rating) : "—"),
+        },
         {
           label: "Status",
-          render: (r) => <Pill value={r.isActive === false ? "inactive" : "active"} />,
+          render: (r) => (
+            <Pill value={r.isActive === false ? "inactive" : "active"} />
+          ),
         },
         {
           label: "Equipment bought",
-          render: (r) => (
-            <span className="font-bold">{stat(r)?.n || 0}</span>
-          ),
+          render: (r) => <span className="font-bold">{stat(r)?.n || 0}</span>,
         },
         {
           label: "Total spent",
@@ -755,15 +777,38 @@ export function VendorsPage() {
         { key: "phone", label: "Phone", type: "tel" },
         { key: "email", label: "Email", type: "email" },
         { key: "whatsapp", label: "WhatsApp number", type: "tel" },
-        { key: "category", label: "Supplies", type: "select", options: VENDOR_CATS, default: "equipment" },
+        {
+          key: "category",
+          label: "Supplies",
+          type: "select",
+          options: VENDOR_CATS,
+          default: "equipment",
+        },
         { key: "gstin", label: "GSTIN" },
         { key: "serviceContactName", label: "Service / repair contact" },
-        { key: "serviceContactPhone", label: "Service contact phone", type: "tel" },
+        {
+          key: "serviceContactPhone",
+          label: "Service contact phone",
+          type: "tel",
+        },
         { key: "address", label: "Address", type: "textarea", span: 2 },
         { key: "city", label: "City" },
         { key: "pincode", label: "Pincode" },
-        { key: "rating", label: "Rating", type: "select", options: ["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: "★".repeat(+n) })) },
-        { key: "isActive", label: "Active vendor", type: "checkbox", default: true },
+        {
+          key: "rating",
+          label: "Rating",
+          type: "select",
+          options: ["1", "2", "3", "4", "5"].map((n) => ({
+            value: n,
+            label: "★".repeat(+n),
+          })),
+        },
+        {
+          key: "isActive",
+          label: "Active vendor",
+          type: "checkbox",
+          default: true,
+        },
         ...(money
           ? ([
               { key: "bankAccountName", label: "Bank account name" },

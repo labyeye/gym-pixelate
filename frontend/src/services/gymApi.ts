@@ -87,6 +87,7 @@ export const gym = {
     pay: (id: string, b: any) => post(`/invoices/${id}/payments`, b),
     refund: (id: string, b: any) => post(`/invoices/${id}/refund`, b),
     cancel: (id: string) => post(`/invoices/${id}/cancel`),
+    sendReceipt: (id: string) => post(`/invoices/${id}/send-receipt`),
   },
   classes: {
     ...resource("classes"),
@@ -168,7 +169,8 @@ export const gym = {
         fields,
         photo,
       ),
-    saveProfile: (id: string, b: any) => request<any>(`/staff-attendance/profile/${id}`, json("PUT", b)),
+    saveProfile: (id: string, b: any) =>
+      request<any>(`/staff-attendance/profile/${id}`, json("PUT", b)),
     assignIds: () => post("/attendance/assign-ids"),
     deviceLogs: (p?: any) => get("/attendance-devices/logs", p),
     devices: () => get("/attendance-devices"),
@@ -178,7 +180,8 @@ export const gym = {
   },
   memberAtt: {
     list: (p?: any) => get("/member-attendance", p),
-    notCheckedIn: (date: string) => get("/member-attendance/not-checked-in", { date }),
+    notCheckedIn: (date: string) =>
+      get("/member-attendance/not-checked-in", { date }),
     checkIn: (memberId: string) =>
       post("/member-attendance/check-in", { memberId }),
     checkOut: (memberId: string) =>
@@ -197,10 +200,13 @@ export const gym = {
     requestLeave: (b: any) => post("/staff-leaves", b),
     decide: (id: string, b: any) =>
       request<any>(`/staff-leaves/${id}/decision`, json("PUT", b)),
-    cancelLeave: (id: string, reason?: string) => post(`/staff-leaves/${id}/cancel`, { reason }),
-    editLeave: (id: string, b: any) => request<any>(`/staff-leaves/${id}`, json("PUT", b)),
+    cancelLeave: (id: string, reason?: string) =>
+      post(`/staff-leaves/${id}/cancel`, { reason }),
+    editLeave: (id: string, b: any) =>
+      request<any>(`/staff-leaves/${id}`, json("PUT", b)),
     allowance: () => get("/staff-leaves/allowance"),
-    setAllowance: (b: any) => request<any>("/staff-leaves/allowance", json("PUT", b)),
+    setAllowance: (b: any) =>
+      request<any>("/staff-leaves/allowance", json("PUT", b)),
   },
   sweep: () => post("/memberships/sweep"),
   billing: {

@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpDown, Filter, Pencil, Plus, Trash2 } from "lucide-react";
@@ -128,7 +129,9 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [filter, setFilter] = useState<Record<string, string>>({});
-  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(null);
+  const [sort, setSort] = useState<{ key: string; dir: "asc" | "desc" } | null>(
+    null,
+  );
   const [panel, setPanel] = useState<"" | "sort" | "filter">("");
   const [editing, setEditing] = useState<any | null>(null); // row | "new"
   const [form, setForm] = useState<Record<string, any>>({});
@@ -151,12 +154,18 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
     if (!sort) return raw;
     const k = (r: any) => {
       const v = getPath(r, sort.key);
-      return v && typeof v === "object" ? v.name || v.label || "" : v ?? "";
+      return v && typeof v === "object" ? v.name || v.label || "" : (v ?? "");
     };
     const d = sort.dir === "asc" ? 1 : -1;
     return [...raw].sort((a, b) => {
-      const x = k(a), y = k(b);
-      return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * d;
+      const x = k(a),
+        y = k(b);
+      return (
+        (typeof x === "number" && typeof y === "number"
+          ? x - y
+          : String(x).localeCompare(String(y), undefined, { numeric: true })) *
+        d
+      );
     });
   }, [raw, sort]);
   const nFilters = Object.values(filter).filter(Boolean).length;
@@ -439,8 +448,8 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
             {!p.noExportImport && (
               <ExportImport
                 name={p.noun.replace(/\s+/g, "_")}
-                fetchRows={async () =>
-                  (await p.api.list({ ...params, page: 1, limit: 5000 })).data
+                fetchRows={() =>
+                  fetchAllPages((pg) => p.api.list({ ...params, ...pg }))
                 }
                 cols={[
                   ...p.fields
@@ -468,7 +477,11 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
                   can(p.permission, "create") ? importRow : undefined
                 }
                 onImported={refresh}
-                add={can(p.permission, "create") ? { label: `Add ${p.noun}`, onClick: openNew } : undefined}
+                add={
+                  can(p.permission, "create")
+                    ? { label: `Add ${p.noun}`, onClick: openNew }
+                    : undefined
+                }
               />
             )}
           </>
@@ -488,8 +501,13 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
           <ArrowUpDown className="w-3.5 h-3.5" /> Sort{sort ? " (1)" : ""}
         </button>
         {!!p.filters?.length && (
-          <button type="button" className={tb} onClick={() => setPanel("filter")}>
-            <Filter className="w-3.5 h-3.5" /> Filter{nFilters ? ` (${nFilters})` : ""}
+          <button
+            type="button"
+            className={tb}
+            onClick={() => setPanel("filter")}
+          >
+            <Filter className="w-3.5 h-3.5" /> Filter
+            {nFilters ? ` (${nFilters})` : ""}
           </button>
         )}
       </Toolbar>
@@ -534,7 +552,15 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
         onClose={() => setPanel("")}
         footer={
           <>
-            <Btn light onClick={() => { setSort(null); setPanel(""); }}>Clear</Btn>
+            <Btn
+              light
+              onClick={() => {
+                setSort(null);
+                setPanel("");
+              }}
+            >
+              Clear
+            </Btn>
             <Btn onClick={() => setPanel("")}>Apply</Btn>
           </>
         }
@@ -544,12 +570,22 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
             <select
               className={inputCls + " font-bold"}
               value={sort?.key || ""}
-              onChange={(e) => setSort(e.target.value ? { key: e.target.value, dir: sort?.dir || "asc" } : null)}
+              onChange={(e) =>
+                setSort(
+                  e.target.value
+                    ? { key: e.target.value, dir: sort?.dir || "asc" }
+                    : null,
+                )
+              }
             >
               <option value="">Default order</option>
-              {p.fields.filter((f) => f.type !== "textarea" && f.type !== "photo").map((f) => (
-                <option key={f.key} value={f.key}>{f.label}</option>
-              ))}
+              {p.fields
+                .filter((f) => f.type !== "textarea" && f.type !== "photo")
+                .map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
+                  </option>
+                ))}
             </select>
           </Field>
           <Field label="Direction">
@@ -557,7 +593,10 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
               className={inputCls + " font-bold"}
               value={sort?.dir || "asc"}
               disabled={!sort}
-              onChange={(e) => sort && setSort({ ...sort, dir: e.target.value as "asc" | "desc" })}
+              onChange={(e) =>
+                sort &&
+                setSort({ ...sort, dir: e.target.value as "asc" | "desc" })
+              }
             >
               <option value="asc">A → Z / Low → High</option>
               <option value="desc">Z → A / High → Low</option>
@@ -572,7 +611,16 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
         onClose={() => setPanel("")}
         footer={
           <>
-            <Btn light onClick={() => { setFilter({}); setPage(1); setPanel(""); }}>Clear</Btn>
+            <Btn
+              light
+              onClick={() => {
+                setFilter({});
+                setPage(1);
+                setPanel("");
+              }}
+            >
+              Clear
+            </Btn>
             <Btn onClick={() => setPanel("")}>Apply</Btn>
           </>
         }
@@ -590,7 +638,9 @@ export function ResourcePage<T extends { _id: string }>(p: Props<T>) {
               >
                 <option value="">All {f.label}</option>
                 {f.options.map((o) => (
-                  <option key={o} value={o}>{o.replace(/_/g, " ")}</option>
+                  <option key={o} value={o}>
+                    {o.replace(/_/g, " ")}
+                  </option>
                 ))}
               </select>
             </Field>

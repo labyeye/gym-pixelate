@@ -12,13 +12,35 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
     const { analytics } = require("../controllers/analyticsController");
     const tenantId = new mongoose.Types.ObjectId();
     const b = await Branch.create({ tenantId, name: "Main", city: "Pune" });
-    await Member.create({ tenantId, branchId: b._id, name: "A", phone: "9000000001", gender: "male", city: "Pune", pincode: "411001", dob: new Date("2000-01-01"), source: "walk_in" });
+    await Member.create({
+      tenantId,
+      branchId: b._id,
+      name: "A",
+      phone: "9000000001",
+      gender: "male",
+      city: "Pune",
+      pincode: "411001",
+      dob: new Date("2000-01-01"),
+      source: "walk_in",
+    });
     const call = (category) =>
       new Promise((resolve, reject) => {
-        const res = { status() { return res; }, json: (x) => resolve(x.data) };
+        const res = {
+          status() {
+            return res;
+          },
+          json: (x) => resolve(x.data),
+        };
         analytics({ query: { category }, user: { tenantId } }, res, reject);
       });
-    for (const c of ["revenue", "members", "plans", "retention", "attendance", "locations"]) {
+    for (const c of [
+      "revenue",
+      "members",
+      "plans",
+      "retention",
+      "attendance",
+      "locations",
+    ]) {
       const d = await call(c);
       assert(d && typeof d === "object", c);
     }
@@ -33,4 +55,7 @@ const { MongoMemoryServer } = require("mongodb-memory-server");
     await mongoose.disconnect();
     await mongod.stop();
   }
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

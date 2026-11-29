@@ -95,7 +95,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const tenantId = req.user.tenantId;
     const s = await Setting.findOne({ tenantId })
-      .select("reminders onlinePaymentsEnabled whatsappEnabled")
+      .select("reminders onlinePaymentsEnabled upiId whatsappEnabled")
       .lean();
     const waOff = s?.whatsappEnabled === false;
     const on = waOff ? {} : s?.reminders || {};
@@ -116,7 +116,7 @@ router.get(
             endDate: { $gte: new Date(now.getTime() - 3 * DAY), $lte: now },
           })
         : 0,
-      s?.onlinePaymentsEnabled && !waOff && on.paymentLink !== false
+      s?.onlinePaymentsEnabled && s?.upiId && !waOff && on.paymentLink !== false
         ? Invoice.countDocuments({
             tenantId,
             status: { $in: ["pending", "partial"] },

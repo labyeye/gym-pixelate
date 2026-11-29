@@ -9,7 +9,6 @@ import {
   StyleSheet,
   ScrollView,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -32,6 +31,7 @@ import { C } from '../../theme';
 import { PhoneInput } from '../../components/PhoneInput';
 import WhatsAppIcon from '../../components/WhatsAppIcon';
 import LegalLinks from '../../components/LegalLinks';
+import { showAlert } from '../../components/AppAlert';
 
 const loginAnim = require('../../assets/lottie/login.json');
 const otpAnim = require('../../assets/lottie/otp.json');
@@ -84,7 +84,7 @@ export default function LoginScreen({ navigation }: any) {
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Validation', 'Email and password are required');
+      showAlert('Validation', 'Email and password are required');
       return;
     }
     setLoading(true);
@@ -97,7 +97,7 @@ export default function LoginScreen({ navigation }: any) {
     }
     if (!result.success) {
       setLocked(/locked/i.test(result.error || ''));
-      Alert.alert('Login Failed', result.error || 'Invalid credentials');
+      showAlert('Login Failed', result.error || 'Invalid credentials');
     }
   };
 
@@ -106,9 +106,9 @@ export default function LoginScreen({ navigation }: any) {
     try {
       const res = await authAPI.verify2FA(pendingToken || '', tfaCode.trim());
       const r = await completeLogin(res);
-      if (!r.success) Alert.alert('Error', r.error || 'Sign in failed');
+      if (!r.success) showAlert('Error', r.error || 'Sign in failed');
     } catch (e: any) {
-      Alert.alert('Error', e.message || 'Invalid authentication code');
+      showAlert('Error', e.message || 'Invalid authentication code');
     } finally {
       setLoading(false);
     }
@@ -116,7 +116,7 @@ export default function LoginScreen({ navigation }: any) {
 
   const signInWithPasskey = async () => {
     if (!Passkey.isSupported()) {
-      return Alert.alert(
+      return showAlert(
         'Not supported',
         'Passkeys are not supported on this device.',
       );
@@ -145,12 +145,12 @@ export default function LoginScreen({ navigation }: any) {
         clientExtensionResults: {},
       });
       const r = await completeLogin(res);
-      if (!r.success) Alert.alert('Error', r.error || 'Sign in failed');
+      if (!r.success) showAlert('Error', r.error || 'Sign in failed');
     } catch (e: any) {
       const cancelled =
         e?.error === 'UserCancelled' || e?.name === 'NotAllowedError';
       if (!cancelled)
-        Alert.alert(
+        showAlert(
           'Passkey sign-in failed',
           e?.message || 'Try another sign-in method.',
         );
@@ -163,7 +163,7 @@ export default function LoginScreen({ navigation }: any) {
 
   const handleSendOtp = async () => {
     if (viaEmail ? !email.trim() : !phone.trim()) {
-      Alert.alert(
+      showAlert(
         'Validation',
         viaEmail ? 'Email is required' : 'Phone number is required',
       );
@@ -178,7 +178,7 @@ export default function LoginScreen({ navigation }: any) {
       }
       setOtpSent(true);
     } catch (e: any) {
-      Alert.alert(
+      showAlert(
         'Error',
         e.message || 'Failed to send OTP. Please try again.',
       );
@@ -189,7 +189,7 @@ export default function LoginScreen({ navigation }: any) {
 
   const handleVerifyOtp = async () => {
     if (otp.trim().length !== 6) {
-      Alert.alert('Validation', 'Enter the 6-digit OTP');
+      showAlert('Validation', 'Enter the 6-digit OTP');
       return;
     }
     setOtpLoading(true);
@@ -204,7 +204,7 @@ export default function LoginScreen({ navigation }: any) {
       r = { success: false, error: e.message };
     }
     setOtpLoading(false);
-    if (!r.success) Alert.alert('Error', r.error || 'Invalid or expired OTP.');
+    if (!r.success) showAlert('Error', r.error || 'Invalid or expired OTP.');
   };
 
   return (

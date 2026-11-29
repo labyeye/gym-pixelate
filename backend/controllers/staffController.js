@@ -195,7 +195,10 @@ const buildPayroll = async (req) => {
     .findOne({ tenantId: req.user.tenantId })
     .lean();
   if (!["staff", "trainer", "member"].some((r) => hr.moduleOn(cfg, r)))
-    throw fail(403, "Turn on an attendance module in Settings > Modules to use payroll");
+    throw fail(
+      403,
+      "Turn on an attendance module in Settings > Modules to use payroll",
+    );
   const b = monthBounds(req.query.month);
   const [staff, rows, pkgs] = await Promise.all([
     staffList(req),
@@ -266,7 +269,9 @@ const payroll = asyncHandler(async (req, res) => {
 // Salary slip PDF on the NestHR payroll cheque template (utils/salarySlipPdf.js)
 const salarySlip = asyncHandler(async (req, res) => {
   const out = await buildPayroll(req);
-  const row = out.data.find((r) => String(r.userId) === String(req.query.userId));
+  const row = out.data.find(
+    (r) => String(r.userId) === String(req.query.userId),
+  );
   if (!row) throw fail(404, "Staff member not found");
   const Setting = require("../models/Setting");
   const s = await Setting.findOne({ tenantId: req.user.tenantId }).lean();

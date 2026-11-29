@@ -52,18 +52,99 @@ const CATS: Record<Cat, { label: string; color: string }> = {
   services: { label: "Services", color: "#A855F7" },
 };
 // Row-level detailed reports served by /reports/detail/:key (columns picked on the page). id = "d:" + key.
-const DETAIL: { key: string; name: string; desc: string; cat: Cat; icon: any; module?: string; dated?: boolean }[] = [
-  { key: "members", name: "Member Register", desc: "Every member with contact, profile, current plan, days left, dues and wallet. Filter by status.", cat: "members", icon: UserMinus, dated: false },
-  { key: "memberships", name: "Membership Sales", desc: "Every plan sold or renewed — price, admission, discount, coupon, GST, paid, balance and who sold it.", cat: "members", icon: CalendarClock },
-  { key: "expired", name: "Expired & Not Renewed", desc: "Members whose plan ended in the period and haven't renewed, with days since expiry and dues.", cat: "members", icon: TrendingDown },
-  { key: "invoices", name: "Invoice Register", desc: "Every invoice with items, type, taxable value, discount, GST, total, paid, balance and status.", cat: "finance", icon: FileText },
-  { key: "payments", name: "Payment Collection Register", desc: "Every payment and refund with time, method, reference, invoice and who received it.", cat: "finance", icon: IndianRupee },
-  { key: "expenses", name: "Expense Register", desc: "Every expense with category, vendor, description, method and who recorded it.", cat: "finance", icon: Wallet },
-  { key: "posItems", name: "Shop Sales (item-wise)", desc: "Each product sold — qty, rate, GST, total, cost and margin per line.", cat: "shop", icon: TrendingUp, module: "pos" },
-  { key: "stock", name: "Stock & Inventory", desc: "Current stock, reorder level, stock value at cost and sale price, and units sold in the period.", cat: "shop", icon: Search, module: "pos" },
-  { key: "purchases", name: "Purchase Register", desc: "Purchase orders with GRN, vendor bill, items, GST, paid and balance.", cat: "shop", icon: Download, module: "pos" },
-  { key: "pt", name: "Personal Training Packages", desc: "PT packages with trainer, sessions used / missed / left, amount, paid and commission.", cat: "services", icon: UserMinus, module: "personalTraining" },
-  { key: "lockers", name: "Locker Register", desc: "All lockers with who holds them, validity, rent and deposit.", cat: "services", icon: Search, module: "lockers", dated: false },
+const DETAIL: {
+  key: string;
+  name: string;
+  desc: string;
+  cat: Cat;
+  icon: any;
+  module?: string;
+  dated?: boolean;
+}[] = [
+  {
+    key: "members",
+    name: "Member Register",
+    desc: "Every member with contact, profile, current plan, days left, dues and wallet. Filter by status.",
+    cat: "members",
+    icon: UserMinus,
+    dated: false,
+  },
+  {
+    key: "memberships",
+    name: "Membership Sales",
+    desc: "Every plan sold or renewed — price, admission, discount, coupon, GST, paid, balance and who sold it.",
+    cat: "members",
+    icon: CalendarClock,
+  },
+  {
+    key: "expired",
+    name: "Expired & Not Renewed",
+    desc: "Members whose plan ended in the period and haven't renewed, with days since expiry and dues.",
+    cat: "members",
+    icon: TrendingDown,
+  },
+  {
+    key: "invoices",
+    name: "Invoice Register",
+    desc: "Every invoice with items, type, taxable value, discount, GST, total, paid, balance and status.",
+    cat: "finance",
+    icon: FileText,
+  },
+  {
+    key: "payments",
+    name: "Payment Collection Register",
+    desc: "Every payment and refund with time, method, reference, invoice and who received it.",
+    cat: "finance",
+    icon: IndianRupee,
+  },
+  {
+    key: "expenses",
+    name: "Expense Register",
+    desc: "Every expense with category, vendor, description, method and who recorded it.",
+    cat: "finance",
+    icon: Wallet,
+  },
+  {
+    key: "posItems",
+    name: "Shop Sales (item-wise)",
+    desc: "Each product sold — qty, rate, GST, total, cost and margin per line.",
+    cat: "shop",
+    icon: TrendingUp,
+    module: "pos",
+  },
+  {
+    key: "stock",
+    name: "Stock & Inventory",
+    desc: "Current stock, reorder level, stock value at cost and sale price, and units sold in the period.",
+    cat: "shop",
+    icon: Search,
+    module: "pos",
+  },
+  {
+    key: "purchases",
+    name: "Purchase Register",
+    desc: "Purchase orders with GRN, vendor bill, items, GST, paid and balance.",
+    cat: "shop",
+    icon: Download,
+    module: "pos",
+  },
+  {
+    key: "pt",
+    name: "Personal Training Packages",
+    desc: "PT packages with trainer, sessions used / missed / left, amount, paid and commission.",
+    cat: "services",
+    icon: UserMinus,
+    module: "personalTraining",
+  },
+  {
+    key: "lockers",
+    name: "Locker Register",
+    desc: "All lockers with who holds them, validity, rent and deposit.",
+    cat: "services",
+    icon: Search,
+    module: "lockers",
+    dated: false,
+  },
 ];
 const REPORTS: {
   id: string;
@@ -73,7 +154,14 @@ const REPORTS: {
   icon: any;
   module?: string;
 }[] = [
-  ...DETAIL.map((d) => ({ id: `d:${d.key}`, name: d.name, desc: d.desc, cat: d.cat, icon: d.icon, module: d.module })),
+  ...DETAIL.map((d) => ({
+    id: `d:${d.key}`,
+    name: d.name,
+    desc: d.desc,
+    cat: d.cat,
+    icon: d.icon,
+    module: d.module,
+  })),
   {
     id: "overview",
     name: "P&L Overview",
@@ -200,7 +288,9 @@ export default function ReportsPage() {
   const [days, setDays] = useState("7");
   const range = { from, to };
   const { modules } = useAuth();
-  const visible = REPORTS.filter((r) => !r.module || moduleOn(modules, r.module));
+  const visible = REPORTS.filter(
+    (r) => !r.module || moduleOn(modules, r.module),
+  );
 
   const dKey = tab.startsWith("d:") ? tab.slice(2) : "";
   const dMeta = DETAIL.find((d) => d.key === dKey);
@@ -210,7 +300,8 @@ export default function ReportsPage() {
     queryFn: () => gym.reports.detail(dKey, { from, to, status: dStatus }),
     enabled: !!dKey,
   });
-  const dCols: { key: string; label: string; type: string }[] = detail.data?.columns || [];
+  const dCols: { key: string; label: string; type: string }[] =
+    detail.data?.columns || [];
   const cell = (v: any, type: string) =>
     v == null || v === ""
       ? ""
@@ -309,10 +400,13 @@ export default function ReportsPage() {
         ? {
             ...base,
             title: dMeta?.name || dKey,
-            period: dMeta?.dated === false ? `As of ${fmtDate(new Date())}` : period,
+            period:
+              dMeta?.dated === false ? `As of ${fmtDate(new Date())}` : period,
             filename: `${dKey}_${from}_${to}`,
             headers: dCols.map((c) => c.label),
-            rows: (detail.data?.rows || []).map((r: any) => dCols.map((c) => cell(r[c.key], c.type))),
+            rows: (detail.data?.rows || []).map((r: any) =>
+              dCols.map((c) => cell(r[c.key], c.type)),
+            ),
           }
         : null;
     switch (tab) {
@@ -523,15 +617,22 @@ export default function ReportsPage() {
           <>
             {detail.data?.capped && (
               <p className="text-xs font-bold text-[#EF4444] mb-2">
-                Showing the first 5,000 rows — narrow the date range for the rest.
+                Showing the first 5,000 rows — narrow the date range for the
+                rest.
               </p>
             )}
-            <DataTable head={p.headers} loading={detail.isLoading} empty={!p.rows.length}>
+            <DataTable
+              head={p.headers}
+              loading={detail.isLoading}
+              empty={!p.rows.length}
+            >
               {p.rows.map((r, i) => (
                 <Tr key={i} i={i}>
                   {r.map((v, j) => (
                     <Td key={j} className="whitespace-nowrap">
-                      {typeOf[p.headers[j]] === "money" && v !== "" ? inr(v as number) : v}
+                      {typeOf[p.headers[j]] === "money" && v !== ""
+                        ? inr(v as number)
+                        : v}
                     </Td>
                   ))}
                 </Tr>
@@ -666,7 +767,9 @@ export default function ReportsPage() {
                 {detail.isLoading ? (
                   <p className="text-sm font-bold text-black/50">Loading…</p>
                 ) : detail.isError ? (
-                  <p className="text-sm font-bold text-[#EF4444]">Could not load this report.</p>
+                  <p className="text-sm font-bold text-[#EF4444]">
+                    Could not load this report.
+                  </p>
                 ) : (
                   actions
                 )}
@@ -832,8 +935,7 @@ export default function ReportsPage() {
                               rel="noreferrer"
                               href={`https://wa.me/${waDigits(r.member.phone)}?text=${encodeURIComponent(`Hi ${r.member.name}, a gentle reminder: ₹${r.due} is pending at the gym. Please pay at your earliest.`)}`}
                             >
-                              <WhatsAppIcon className="inline w-3 h-3" />{" "}
-                              Remind
+                              <WhatsAppIcon className="inline w-3 h-3" /> Remind
                             </a>
                           )}
                         </div>

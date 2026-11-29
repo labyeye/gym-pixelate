@@ -69,8 +69,8 @@ function StepBar({ current }: { current: Step }) {
                     backgroundColor: done
                       ? C.primary
                       : active
-                      ? C.secondary
-                      : C.white,
+                        ? C.secondary
+                        : C.white,
                   }}
                 >
                   {done ? (
@@ -351,7 +351,10 @@ export default function OnboardingScreen() {
                           }}
                         >
                           {rupees(t)}
-                          <Text style={[S.small, { fontSize: 12 }]}> /year</Text>
+                          <Text style={[S.small, { fontSize: 12 }]}>
+                            {' '}
+                            /year
+                          </Text>
                         </Text>
                       )}
                       {t != null && (

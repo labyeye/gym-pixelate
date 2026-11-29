@@ -823,7 +823,17 @@ const ok = async (fn, user, req) => {
 
   console.log("\nStaff self check-in & leave (optional module)");
   await test("check-in/out, half day, leave request -> approval marks attendance, module off blocks all", async () => {
-    await require("../models/Setting").updateOne({ tenantId: A.tid }, { $set: { "modules.trainerAttendance": true, "modules.staffAttendance": true, "modules.memberAttendance": true } }, { upsert: true });
+    await require("../models/Setting").updateOne(
+      { tenantId: A.tid },
+      {
+        $set: {
+          "modules.trainerAttendance": true,
+          "modules.staffAttendance": true,
+          "modules.memberAttendance": true,
+        },
+      },
+      { upsert: true },
+    );
     const SS = require("../controllers/staffSelfController");
     const SA = require("../models/StaffAttendance");
     const Set_ = require("../models/Setting");
@@ -951,7 +961,10 @@ const ok = async (fn, user, req) => {
     await Set_.updateOne(
       { tenantId: A.tid },
       {
-        $set: { "modules.trainerAttendance": false, "modules.memberAttendance": true },
+        $set: {
+          "modules.trainerAttendance": false,
+          "modules.memberAttendance": true,
+        },
       },
     );
     await rejects(ok(SS.me, A.trainer), 403, /turned off/);
@@ -1079,47 +1092,161 @@ const ok = async (fn, user, req) => {
     const SA = require("../models/StaffAttendance");
     const SLeave = require("../models/StaffLeave");
     const DevLog = require("../models/AttendanceDeviceLog");
-    const mk = (n) => User.create({ name: n, email: `${n.replace(/\W/g, "").toLowerCase()}@alpha.test`, password: "Kx7#mQv29!", role: "receptionist", tenantId: A.tid });
+    const mk = (n) =>
+      User.create({
+        name: n,
+        email: `${n.replace(/\W/g, "").toLowerCase()}@alpha.test`,
+        password: "Kx7#mQv29!",
+        role: "receptionist",
+        tenantId: A.tid,
+      });
     // work schedule + shift saved from the form's Attendance tab; late rule: >15 min late = late, >2 h = half day
     const a = await mk("Late One");
-    await ok(FC.saveProfile, A.owner, { params: { id: a._id }, body: { biometricId: "501", attendanceProfile: { workDaysPerWeek: 5, shiftStart: "09:00", shiftEnd: "18:00" } } });
+    await ok(FC.saveProfile, A.owner, {
+      params: { id: a._id },
+      body: {
+        biometricId: "501",
+        attendanceProfile: {
+          workDaysPerWeek: 5,
+          shiftStart: "09:00",
+          shiftEnd: "18:00",
+        },
+      },
+    });
     const b = await mk("Late Two");
-    await rejects(ok(FC.saveProfile, A.owner, { params: { id: b._id }, body: { biometricId: "501" } }), 409, /already used/);
+    await rejects(
+      ok(FC.saveProfile, A.owner, {
+        params: { id: b._id },
+        body: { biometricId: "501" },
+      }),
+      409,
+      /already used/,
+    );
     const fresh = await User.findById(a._id);
     assert.strictEqual(fresh.attendanceProfile.workDaysPerWeek, 5);
-    const at = (hhmm) => new Date(`${new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10)}T${hhmm}:00+05:30`);
-    assert.strictEqual((await runWithTenant(A.tid, () => staffPunch(fresh, { action: "check_in", at: at("09:10") }))).row.status, "present");
+    const at = (hhmm) =>
+      new Date(
+        `${new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10)}T${hhmm}:00+05:30`,
+      );
+    assert.strictEqual(
+      (
+        await runWithTenant(A.tid, () =>
+          staffPunch(fresh, { action: "check_in", at: at("09:10") }),
+        )
+      ).row.status,
+      "present",
+    );
     await SA.deleteMany({ userId: a._id });
-    assert.strictEqual((await runWithTenant(A.tid, () => staffPunch(fresh, { action: "check_in", at: at("09:40") }))).row.status, "late");
+    assert.strictEqual(
+      (
+        await runWithTenant(A.tid, () =>
+          staffPunch(fresh, { action: "check_in", at: at("09:40") }),
+        )
+      ).row.status,
+      "late",
+    );
     await SA.deleteMany({ userId: a._id });
-    assert.strictEqual((await runWithTenant(A.tid, () => staffPunch(fresh, { action: "check_in", at: at("11:30") }))).row.status, "half_day");
+    assert.strictEqual(
+      (
+        await runWithTenant(A.tid, () =>
+          staffPunch(fresh, { action: "check_in", at: at("11:30") }),
+        )
+      ).row.status,
+      "half_day",
+    );
     // auto-assign gives the rest the next free numbers
     const r = await ok(FC.assignIds, A.owner);
     assert.ok(r.assigned >= 1);
     assert.ok((await User.findById(b._id)).biometricId);
     // leave: allowance edit, half day, paid vs unpaid approval, cancel approved gives the days back
     const staff = await mk("Leave Person");
-    await ok(LC.setAllowance, A.owner, { body: { casual: 5, sick: 2, earned: 0 } });
-    const d = (n) => new Date(Date.now() + n * 86400000 + 5.5 * 3600000).toISOString().slice(0, 10);
-    await rejects(ok(LC.createLeave, staff, { body: { leaveType: "earned", startDate: d(40), reason: "x" } }), 400, /left this year/);
-    await rejects(ok(LC.createLeave, staff, { body: { leaveType: "casual", startDate: d(40), endDate: d(41), isHalfDay: true, reason: "x" } }), 400, /single date/);
-    const half = await ok(LC.createLeave, staff, { body: { leaveType: "casual", startDate: d(40), isHalfDay: true, halfDayType: "second_half", reason: "doctor" } });
+    await ok(LC.setAllowance, A.owner, {
+      body: { casual: 5, sick: 2, earned: 0 },
+    });
+    const d = (n) =>
+      new Date(Date.now() + n * 86400000 + 5.5 * 3600000)
+        .toISOString()
+        .slice(0, 10);
+    await rejects(
+      ok(LC.createLeave, staff, {
+        body: { leaveType: "earned", startDate: d(40), reason: "x" },
+      }),
+      400,
+      /left this year/,
+    );
+    await rejects(
+      ok(LC.createLeave, staff, {
+        body: {
+          leaveType: "casual",
+          startDate: d(40),
+          endDate: d(41),
+          isHalfDay: true,
+          reason: "x",
+        },
+      }),
+      400,
+      /single date/,
+    );
+    const half = await ok(LC.createLeave, staff, {
+      body: {
+        leaveType: "casual",
+        startDate: d(40),
+        isHalfDay: true,
+        halfDayType: "second_half",
+        reason: "doctor",
+      },
+    });
     assert.strictEqual(half.data.days, 0.5);
-    await ok(LC.decideLeave, A.owner, { params: { id: half.data._id }, body: { status: "approved", paid: false } });
+    await ok(LC.decideLeave, A.owner, {
+      params: { id: half.data._id },
+      body: { status: "approved", paid: false },
+    });
     assert.strictEqual((await SLeave.findById(half.data._id)).paid, false);
-    const trip = await ok(LC.createLeave, A.owner, { body: { userId: staff._id, leaveType: "casual", startDate: d(50), endDate: d(52), reason: "trip" } }); // owner applies for staff
-    await ok(LC.decideLeave, A.owner, { params: { id: trip.data._id }, body: { status: "approved", paid: true } });
-    const marked = () => runWithTenant(A.tid, () => SA.countDocuments({ userId: staff._id, leaveId: trip.data._id }));
+    const trip = await ok(LC.createLeave, A.owner, {
+      body: {
+        userId: staff._id,
+        leaveType: "casual",
+        startDate: d(50),
+        endDate: d(52),
+        reason: "trip",
+      },
+    }); // owner applies for staff
+    await ok(LC.decideLeave, A.owner, {
+      params: { id: trip.data._id },
+      body: { status: "approved", paid: true },
+    });
+    const marked = () =>
+      runWithTenant(A.tid, () =>
+        SA.countDocuments({ userId: staff._id, leaveId: trip.data._id }),
+      );
     assert.strictEqual(await marked(), 3);
-    await rejects(ok(LC.cancelLeave, A.owner, { params: { id: trip.data._id }, body: {} }), 400, /reason/);
-    await ok(LC.cancelLeave, A.owner, { params: { id: trip.data._id }, body: { reason: "plans changed" } });
+    await rejects(
+      ok(LC.cancelLeave, A.owner, { params: { id: trip.data._id }, body: {} }),
+      400,
+      /reason/,
+    );
+    await ok(LC.cancelLeave, A.owner, {
+      params: { id: trip.data._id },
+      body: { reason: "plans changed" },
+    });
     assert.strictEqual(await marked(), 0);
-    await require("../models/Setting").updateOne({ tenantId: A.tid }, { $unset: { leaveAllowance: 1 } });
+    await require("../models/Setting").updateOne(
+      { tenantId: A.tid },
+      { $unset: { leaveAllowance: 1 } },
+    );
     // members with a running plan and no visit show up as not checked in
     const nci = await ok(MA.notCheckedIn, A.owner);
     assert.ok(Array.isArray(nci.data));
     // device protocol log is tenant scoped
-    await DevLog.create({ tenantId: A.tid, serialNumber: "SN1", kind: "punches", received: 2, marked: 1, skipped: 1, detail: "1x already checked in" });
+    await DevLog.create({
+      tenantId: A.tid,
+      serialNumber: "SN1",
+      kind: "punches",
+      received: 2,
+      marked: 1,
+      skipped: 1,
+      detail: "1x already checked in",
+    });
     const logs = await ok(FC.deviceLogs, A.owner);
     assert.ok(logs.data.length >= 1);
     assert.strictEqual((await ok(FC.deviceLogs, B.owner)).data.length, 0);
@@ -1222,7 +1349,6 @@ const ok = async (fn, user, req) => {
     const jwt = require("jsonwebtoken");
     const PORTAL = require("../controllers/portalController");
     const SC = require("../controllers/settingController");
-    const pay = require("../utils/gymPay");
     const Setting = M("Setting");
     const protect = require("../middleware/auth").protect;
 
@@ -1295,7 +1421,7 @@ const ok = async (fn, user, req) => {
     const others = await Invoice.findOne({ memberId: m2._id });
     assert.strictEqual(
       (
-        await call(PORTAL.createPayOrder, u, {
+        await call(PORTAL.payInfo, u, {
           params: { id: String(others._id) },
           body: {},
         })
@@ -1308,142 +1434,39 @@ const ok = async (fn, user, req) => {
       "staff are not members",
     );
 
-    // payments are off until the gym saves its own keys; the secret is never echoed back
+    // UPI is off until the gym saves its UPI ID; old gateway fields are never stored or echoed
     const mine = invs.data[0];
     assert.strictEqual(
       (
-        await call(PORTAL.createPayOrder, u, {
+        await call(PORTAL.payInfo, u, {
           params: { id: String(mine._id) },
-          body: {},
         })
       ).code,
       400,
+    );
+    assert.strictEqual(
+      (
+        await call(SC.updateSettings, A.owner, {
+          body: { upiId: "not a upi" },
+        })
+      ).code >= 400,
+      true,
+      "bad UPI ID rejected",
     );
     await ok(SC.updateSettings, A.owner, {
       body: {
         onlinePaymentsEnabled: true,
-        razorpayKeyId: "rzp_test_abc",
-        razorpayKeySecret: "super-secret-key",
+        upiId: "gym.a@okaxis",
+        upiName: "Gym A",
         razorpayKeySecretEnc: "forged",
       },
     });
-    const shown = await ok(SC.getSettings, A.owner, {});
-    assert.strictEqual(shown.data.razorpayKeySecretEnc, undefined);
-    assert.strictEqual(shown.data.razorpaySecretSaved, true);
     const raw = await Setting.collection.findOne({ tenantId: A.tid });
-    assert.ok(
-      raw.razorpayKeySecretEnc &&
-        !raw.razorpayKeySecretEnc.includes("super-secret") &&
-        raw.razorpayKeySecretEnc !== "forged",
-      "stored encrypted, client can't write the field",
-    );
-
-    let nextPayment = null;
-    pay.api.createOrder = async (_c, p) => ({
-      id: "order_1",
-      amount: p.amount,
-      currency: "INR",
-    });
-    pay.api.fetchPayment = async () => nextPayment;
-    const ord = await ok(PORTAL.createPayOrder, u, {
-      params: { id: String(mine._id) },
-      body: { amount: 500 },
-    });
-    assert.strictEqual(ord.data.amount, 50000);
-    assert.strictEqual(ord.data.key, "rzp_test_abc");
-    await rejects(
-      ok(PORTAL.createPayOrder, u, {
-        params: { id: String(mine._id) },
-        body: { amount: 99999 },
-      }),
-      400,
-    );
-
-    const sig = (o, p) =>
-      crypto
-        .createHmac("sha256", "super-secret-key")
-        .update(`${o}|${p}`)
-        .digest("hex");
-    const verify = (body) =>
-      call(PORTAL.verifyPayment, u, { params: { id: String(mine._id) }, body });
-    nextPayment = {
-      order_id: "order_1",
-      status: "captured",
-      amount: 50000,
-      notes: { invoiceId: String(mine._id) },
-    };
-    assert.strictEqual(
-      (
-        await verify({
-          razorpayOrderId: "order_1",
-          razorpayPaymentId: "pay_1",
-          razorpaySignature: "bad",
-        })
-      ).code,
-      400,
-      "forged signature",
-    );
-    nextPayment = {
-      order_id: "order_999",
-      status: "captured",
-      amount: 50000,
-      notes: {},
-    };
-    assert.strictEqual(
-      (
-        await verify({
-          razorpayOrderId: "order_1",
-          razorpayPaymentId: "pay_1",
-          razorpaySignature: sig("order_1", "pay_1"),
-        })
-      ).code,
-      400,
-      "payment for a different order",
-    );
-    nextPayment = {
-      order_id: "order_1",
-      status: "failed",
-      amount: 50000,
-      notes: {},
-    };
-    assert.strictEqual(
-      (
-        await verify({
-          razorpayOrderId: "order_1",
-          razorpayPaymentId: "pay_1",
-          razorpaySignature: sig("order_1", "pay_1"),
-        })
-      ).code,
-      400,
-      "failed payment",
-    );
-    nextPayment = {
-      order_id: "order_1",
-      status: "captured",
-      amount: 50000,
-      notes: { invoiceId: String(mine._id) },
-    };
-    const good = await verify({
-      razorpayOrderId: "order_1",
-      razorpayPaymentId: "pay_1",
-      razorpaySignature: sig("order_1", "pay_1"),
-    });
-    assert.strictEqual(good.code, 200, good.message || good.err?.message);
-    await verify({
-      razorpayOrderId: "order_1",
-      razorpayPaymentId: "pay_1",
-      razorpaySignature: sig("order_1", "pay_1"),
-    }); // browser retry
-    const after = await Invoice.findById(mine._id);
-    assert.strictEqual(after.paidAmount, 500, "paid once, retry ignored");
-    assert.strictEqual(after.status, "partial");
-    assert.strictEqual(after.payments[0].method, "online");
-    assert.strictEqual(after.payments[0].reference, "pay_1");
-    assert.strictEqual(
-      (await Membership.findById(after.membershipId)).paidAmount,
-      500,
-      "membership dues follow",
-    );
+    assert.strictEqual(raw.razorpayKeySecretEnc, undefined, "legacy field not writable");
+    const pi = await ok(PORTAL.payInfo, u, { params: { id: String(mine._id) } });
+    assert.strictEqual(pi.data.amount, 1770);
+    assert.ok(pi.data.upiUri.startsWith("upi://pay?pa=gym.a%40okaxis"));
+    assert.ok(pi.data.upiUri.includes("am=1770.00"));
     assert.strictEqual(
       (
         await call(
@@ -1461,7 +1484,6 @@ const ok = async (fn, user, req) => {
   await test("WhatsApp pay link: public flow, forged/replayed payments, monthly send once", async () => {
     const crypto = require("crypto");
     const L = require("../utils/paymentLinks");
-    const pay = require("../utils/gymPay");
     const m = await mkMember(A, "Link Larry", "9666000001");
     await ok(MS.createMembership, A.owner, {
       body: { memberId: m._id, planId: A.monthly._id, payNow: 100 },
@@ -1481,46 +1503,7 @@ const ok = async (fn, user, req) => {
     const d = await L.details(link.token);
     assert.strictEqual(d.status, "pending");
     assert.strictEqual(d.amount, owed);
-    pay.api.createOrder = async (_c, p) => ({
-      id: "order_L1",
-      amount: p.amount,
-      currency: "INR",
-    });
-    const o = await L.start(link.token);
-    assert.strictEqual(o.amount, Math.round(owed * 100));
-    assert.strictEqual(o.key, "rzp_test_abc");
-
-    const sig = (oid, pid) =>
-      crypto
-        .createHmac("sha256", "super-secret-key")
-        .update(`${oid}|${pid}`)
-        .digest("hex");
-    const body = {
-      razorpayOrderId: "order_L1",
-      razorpayPaymentId: "pay_L1",
-      razorpaySignature: sig("order_L1", "pay_L1"),
-    };
-    await rejects(
-      L.confirm(link.token, { ...body, razorpaySignature: "forged" }),
-      400,
-    );
-    await rejects(
-      L.confirm(link.token, { ...body, razorpayOrderId: "order_other" }),
-      400,
-    );
-    pay.api.fetchPayment = async () => ({
-      order_id: "order_L1",
-      status: "failed",
-      amount: Math.round(owed * 100),
-      notes: {},
-    });
-    await rejects(L.confirm(link.token, body), 400);
-    pay.api.fetchPayment = async () => ({
-      order_id: "order_L1",
-      status: "captured",
-      amount: Math.round(owed * 100),
-      notes: { invoiceId: String(inv._id) },
-    });
+    assert.ok(d.upiUri && d.upiUri.includes(`am=${owed.toFixed(2)}`), "UPI link carries what is owed");
 
     // monthly WhatsApp send happens once per invoice per month (fetch is stubbed; no real network)
     process.env.WHATSAPP_PLATFORM_ACCESS_TOKEN = "t";
@@ -1552,14 +1535,16 @@ const ok = async (fn, user, req) => {
       global.fetch = realFetch;
     }
 
-    const r = await L.confirm(link.token, body);
-    assert.strictEqual(r.status, "paid");
-    await L.confirm(link.token, body); // double callback
+    // staff mark it paid at the desk once the UPI money lands; the link then settles
+    const { recordPayment } = require("../utils/gym");
+    await runWithTenant(A.tid, () =>
+      recordPayment(A.tid, inv._id, { amount: owed, method: "upi", reference: "UTR123" }),
+    );
     const after = await Invoice.findById(inv._id);
-    assert.strictEqual(after.paidAmount, inv.paidAmount + owed, "counted once");
     assert.strictEqual(after.status, "paid");
-    assert.strictEqual((await L.details(link.token)).status, "paid");
-    await rejects(L.start(link.token), 409);
+    const settled = await L.details(link.token);
+    assert.strictEqual(settled.status, "settled");
+    assert.strictEqual(settled.upiUri, null, "no pay button once paid");
     await rejects(
       runWithTenant(A.tid, () => L.ensureLink(A.tid, after)),
       409,

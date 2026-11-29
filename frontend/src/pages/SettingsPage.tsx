@@ -50,8 +50,13 @@ import InvoiceDesigner from "@/components/settings/invoice-designer/InvoiceDesig
 import { IdCardDesigner } from "@/components/idcard/IdCardDesigner";
 import RemindersSettings from "@/components/settings/RemindersSettings";
 import AttendanceSettings from "@/components/settings/AttendanceSettings";
-import AttendanceProfileFields, { emptyProfile, saveProfile, type AttProfile } from "@/components/attendance/AttendanceProfileFields";
+import AttendanceProfileFields, {
+  emptyProfile,
+  saveProfile,
+  type AttProfile,
+} from "@/components/attendance/AttendanceProfileFields";
 import TrashSettings from "@/components/settings/TrashSettings";
+import UpiSettings from "@/components/gym/UpiSettings";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 
 const STAFF_ROLES = ["branch_manager", "receptionist", "trainer", "accountant"];
@@ -76,11 +81,8 @@ const PROFILE0 = {
   invoiceTerms: [] as string[],
   gymTiming: { open: "06:00", close: "22:00" },
   onlinePaymentsEnabled: false,
-  razorpayKeyId: "",
-  razorpayKeySecret: "",
-  razorpaySecretSaved: false,
-  razorpayWebhookSecret: "",
-  razorpayWebhookSecretSaved: false,
+  upiId: "",
+  upiName: "",
 };
 
 export default function SettingsPage() {
@@ -200,16 +202,8 @@ export default function SettingsPage() {
         modules,
         invoiceTemplate,
         receiptDesign,
-        razorpaySecretSaved,
-        razorpayKeySecret,
-        razorpayWebhookSecretSaved,
-        razorpayWebhookSecret,
         ...body
       } = profile;
-      if (razorpayKeySecret)
-        (body as any).razorpayKeySecret = razorpayKeySecret; // write-only; blank keeps the saved secret
-      if (razorpayWebhookSecret)
-        (body as any).razorpayWebhookSecret = razorpayWebhookSecret; // write-only
       await settingsAPI.update({
         ...body,
         companyGST: (body.companyGST || "").trim().toUpperCase(),
@@ -331,8 +325,16 @@ export default function SettingsPage() {
                             label: "WhatsApp",
                             icon: WhatsAppIcon,
                           },
-                          { id: "idcard", label: "Member ID card", icon: IdCard },
-                          { id: "trainer-idcard", label: "Trainer ID card", icon: IdCard },
+                          {
+                            id: "idcard",
+                            label: "Member ID card",
+                            icon: IdCard,
+                          },
+                          {
+                            id: "trainer-idcard",
+                            label: "Trainer ID card",
+                            icon: IdCard,
+                          },
                           { id: "bin", label: "Recycle bin", icon: Trash2 },
                         ],
                       },
@@ -529,90 +531,7 @@ export default function SettingsPage() {
                     }
                   />
                 </div>
-                <div className="sm:col-span-2 border-2 border-black p-3 space-y-3 bg-[#024BAB]/5">
-                  <p className="text-[10px] font-black uppercase tracking-widest">
-                    Member online payments (your own Razorpay account)
-                  </p>
-                  <p className="text-xs font-bold text-black/60">
-                    Members pay dues from their portal; money goes straight to
-                    your Razorpay. Use your Razorpay Key ID and Key Secret.
-                  </p>
-                  <label className="flex items-center gap-2 text-sm font-bold">
-                    <input
-                      type="checkbox"
-                      checked={!!profile.onlinePaymentsEnabled}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          onlinePaymentsEnabled: e.target.checked,
-                        })
-                      }
-                    />{" "}
-                    Accept online payments
-                  </label>
-                  <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
-                    <input
-                      className="border-2 w-full px-3 py-2.5 text-sm"
-                      placeholder="Key ID (rzp_live_…)"
-                      value={profile.razorpayKeyId ?? ""}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          razorpayKeyId: e.target.value,
-                        })
-                      }
-                    />
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      className="border-2 w-full px-3 py-2.5 text-sm"
-                      placeholder={
-                        profile.razorpaySecretSaved
-                          ? "Secret saved — type to replace"
-                          : "Key Secret"
-                      }
-                      value={profile.razorpayKeySecret ?? ""}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          razorpayKeySecret: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2 pt-1">
-                    <p className="text-xs text-muted-foreground">
-                      Optional but recommended: in Razorpay Dashboard &gt;
-                      Webhooks add this URL with events <b>payment.captured</b>{" "}
-                      and <b>order.paid</b>, then paste the webhook secret here.
-                      Payments are then recorded even if the member closes the
-                      page.
-                    </p>
-                    <input
-                      readOnly
-                      className="border-2 w-full px-3 py-2.5 text-xs bg-muted/40"
-                      value={`${import.meta.env.VITE_API_URL}/webhooks/razorpay/${profile.tenantId ?? ""}`}
-                      onFocus={(e) => e.currentTarget.select()}
-                    />
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      className="border-2 w-full px-3 py-2.5 text-sm"
-                      placeholder={
-                        profile.razorpayWebhookSecretSaved
-                          ? "Webhook secret saved — type to replace"
-                          : "Webhook secret"
-                      }
-                      value={profile.razorpayWebhookSecret ?? ""}
-                      onChange={(e) =>
-                        setProfile({
-                          ...profile,
-                          razorpayWebhookSecret: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
-                </div>
+                <UpiSettings profile={profile} setProfile={setProfile} />
                 {(
                   [
                     ["Website", "companyWebsite", "www.mygym.com"],
@@ -787,31 +706,29 @@ export default function SettingsPage() {
                         Template
                       </label>
                       <div className="flex border-2 border-black">
-                        {(["standard", "cheque", "slip", "designed"] as const).map(
-                          (k) => (
-                            <button
-                              key={k}
-                              type="button"
-                              onClick={() =>
-                                setReceipt({ ...receipt, style: k })
-                              }
-                              className={cn(
-                                "flex-1 px-3 py-2 text-sm font-bold border-r-2 border-black last:border-r-0 capitalize",
-                                receipt.style === k
-                                  ? "bg-[#024BAB] text-white"
-                                  : "bg-white hover:bg-[#F0F6FF]",
-                              )}
-                            >
-                              {k === "cheque"
-                                ? "Cheque template"
-                                : k === "slip"
-                                  ? "NestHR slip"
-                                  : k === "designed"
+                        {(
+                          ["standard", "cheque", "slip", "designed"] as const
+                        ).map((k) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => setReceipt({ ...receipt, style: k })}
+                            className={cn(
+                              "flex-1 px-3 py-2 text-sm font-bold border-r-2 border-black last:border-r-0 capitalize",
+                              receipt.style === k
+                                ? "bg-[#024BAB] text-white"
+                                : "bg-white hover:bg-[#F0F6FF]",
+                            )}
+                          >
+                            {k === "cheque"
+                              ? "Cheque template"
+                              : k === "slip"
+                                ? "NestHR slip"
+                                : k === "designed"
                                   ? "Custom designer"
                                   : "Standard invoice"}
-                            </button>
-                          ),
-                        )}
+                          </button>
+                        ))}
                       </div>
                       <p className="text-[11px] text-black/50">
                         Standard uses your Invoice design. Custom designer
@@ -985,17 +902,27 @@ export default function SettingsPage() {
                       </DialogHeader>
                       <div className="flex border-b-2 border-black bg-white">
                         {["Basic Info", "Attendance"].map((t, i) => (
-                          <button key={t} type="button" onClick={() => setStaffTab(i)} className={`flex-1 py-2.5 text-xs font-black uppercase tracking-wider ${staffTab === i ? "bg-[#024BAB] text-white" : "bg-white text-black"}`}>
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setStaffTab(i)}
+                            className={`flex-1 py-2.5 text-xs font-black uppercase tracking-wider ${staffTab === i ? "bg-[#024BAB] text-white" : "bg-white text-black"}`}
+                          >
                             {t}
                           </button>
                         ))}
                       </div>
                       {staffTab === 1 && (
                         <div className="p-5 bg-white">
-                          <AttendanceProfileFields value={staffAtt} onChange={setStaffAtt} />
+                          <AttendanceProfileFields
+                            value={staffAtt}
+                            onChange={setStaffAtt}
+                          />
                         </div>
                       )}
-                      <div className={`grid gap-4 p-5 bg-white ${staffTab === 1 ? "hidden" : ""}`}>
+                      <div
+                        className={`grid gap-4 p-5 bg-white ${staffTab === 1 ? "hidden" : ""}`}
+                      >
                         <input
                           className="border-2 w-full px-3 py-2.5 text-sm"
                           placeholder="Branch name"

@@ -18,9 +18,12 @@ export function useResponsive() {
   const [dim, setDim] = useState(() => Dimensions.get('window'));
 
   useEffect(() => {
-    const sub = Dimensions.addEventListener('change', ({ window }: { window: ScaledSize }) => {
-      setDim(window);
-    });
+    const sub = Dimensions.addEventListener(
+      'change',
+      ({ window }: { window: ScaledSize }) => {
+        setDim(window);
+      },
+    );
     return () => sub?.remove();
   }, []);
 

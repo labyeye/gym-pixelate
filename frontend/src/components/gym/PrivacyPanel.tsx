@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { request } from "@/services/api";
-import { useNotify } from "@/components/ui/Notification";
+import { useConfirm, useNotify } from "@/components/ui/Notification";
 import { Btn, Panel, fmtDate } from "@/components/gym/kit";
 import { useAuth } from "@/contexts/AuthContext";
 
 // Per-member privacy tools: signed waiver, marketing consent, data export and erasure (DPDP).
 export default function PrivacyPanel({ member }: { member: any }) {
   const notify = useNotify();
+  const { prompt } = useConfirm();
   const qc = useQueryClient();
   const { user } = useAuth();
   const isOwner = user?.role === "gym_owner" || user?.role === "super_admin";
@@ -43,10 +44,14 @@ export default function PrivacyPanel({ member }: { member: any }) {
         <div className="flex flex-wrap gap-2">
           {w.data?.template && !w.data.upToDate && (
             <Btn
-              onClick={() => {
-                const name = window.prompt(
-                  `Member types their full name to accept the waiver:\n\n${w.data.template.body}`,
-                );
+              onClick={async () => {
+                const name = await prompt({
+                  title: "Sign waiver",
+                  message: w.data.template.body,
+                  label: "Member types their full name to accept",
+                  placeholder: member.name,
+                  confirmText: "Sign",
+                });
                 if (name)
                   run(
                     () =>
@@ -104,10 +109,16 @@ export default function PrivacyPanel({ member }: { member: any }) {
               </Btn>
               <Btn
                 color="#EF4444"
-                onClick={() => {
-                  const p = window.prompt(
-                    "This permanently erases this member's personal data (invoices are kept). Type their phone number to confirm:",
-                  );
+                onClick={async () => {
+                  const p = await prompt({
+                    title: `Erase ${member.name}'s data?`,
+                    message:
+                      "This permanently erases this member's personal data. Invoices are kept. This cannot be undone.",
+                    label: "Type their phone number to confirm",
+                    placeholder: member.phone,
+                    confirmText: "Erase permanently",
+                    tone: "danger",
+                  });
                   if (p)
                     run(
                       () =>

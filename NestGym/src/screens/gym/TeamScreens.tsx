@@ -1,3 +1,4 @@
+import { fetchAllPages } from '../../utils/fetchAll';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -35,6 +36,11 @@ import {
   Users as StatUsers,
 } from 'lucide-react-native';
 import ExportSheet, { ExportSpec } from '../../components/ExportSheet';
+import HeaderMenu, { MenuItem } from '../../components/common/HeaderMenu';
+import CompactRow, {
+  TableFoot,
+  TableHead,
+} from '../../components/DetailsReveal';
 import { Download as ExportIcon } from 'lucide-react-native';
 
 /* ------------------------------------------------------------------ trainers */
@@ -128,7 +134,7 @@ export function TrainersScreen() {
         },
         { header: 'Active PT packages', value: (t: any) => ptOf(t._id).length },
       ],
-      rows: async () => trainers,
+      rows: () => fetchAllPages(pg => gym.users.list({ role: 'trainer', ...pg })),
     });
   const cur = open ? trainers.find(t => t._id === open._id) || open : null;
 
@@ -259,12 +265,13 @@ export function TrainersScreen() {
       onRefresh={reload}
       right={
         <>
-          <Btn
-            small
-            label="Export"
-            icon={<ExportIcon />}
-            onPress={exportTrainers}
-          />
+          <HeaderMenu>
+            <MenuItem
+              icon={ExportIcon}
+              label="Export"
+              onPress={exportTrainers}
+            />
+          </HeaderMenu>
           {canWrite && (
             <Btn
               small
@@ -311,70 +318,94 @@ export function TrainersScreen() {
       ) : trainers.length === 0 ? (
         <Empty text="No trainers yet" />
       ) : (
-        trainers.map(t => {
-          const max = t.trainerProfile?.maxClients;
-          return (
-            <RCard key={t._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <Avatar uri={t.avatar} name={t.name} />
-                <View style={{ flex: 1, marginLeft: 10 }}>
-                  <Text style={S.h3}>{t.name}</Text>
-                  <Text style={S.small}>
-                    {(t.trainerProfile?.specializations || []).join(', ') ||
-                      'No specialisation'}
-                    {t.trainerProfile?.shift
-                      ? ` · ${t.trainerProfile.shift}`
-                      : ''}
-                  </Text>
-                </View>
-                <Pill value={t.status} />
-              </View>
-              <Row
-                k="Clients"
-                v={`${clientsOf(t._id).length}${max ? ` / ${max}` : ''}`}
-                bold
-              />
-              <Row k="PT packages" v={ptOf(t._id).length} />
-              <Row
-                k="PT rate"
-                v={
-                  t.trainerProfile?.ptRate ? inr(t.trainerProfile.ptRate) : '—'
+        <>
+          <TableHead label="Trainer" />
+          {trainers.map(t => {
+            const max = t.trainerProfile?.maxClients;
+            return (
+              <CompactRow
+                key={t._id}
+                avatar={<Avatar uri={t.avatar} name={t.name} size={32} round />}
+                title={t.name}
+                sub={
+                  (t.trainerProfile?.specializations || []).join(', ') ||
+                  t.phone ||
+                  t.email
                 }
-              />
-              <Row
-                k="Commission"
-                v={
-                  t.trainerProfile?.commissionPercent != null
-                    ? `${t.trainerProfile.commissionPercent}%`
-                    : '—'
-                }
-              />
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  marginTop: 10,
-                }}
-              >
-                <Btn small light label="Clients" onPress={() => setOpen(t)} />
-                {canWrite && (
-                  <Btn
-                    small
-                    label="Assign client"
-                    onPress={() => {
+                status={<Pill value={t.status} />}
+                actions={[
+                  { label: 'Clients', onPress: () => setOpen(t) },
+                  {
+                    label: 'Assign client',
+                    hidden: !canWrite,
+                    onPress: () => {
                       setAssign(t);
                       setMember(null);
-                    }}
-                  />
-                )}
-                {canWrite && (
-                  <Btn small light label="Edit" onPress={() => openEdit(t)} />
-                )}
-              </View>
-            </RCard>
-          );
-        })
+                    },
+                  },
+                  {
+                    label: 'Edit',
+                    hidden: !canWrite,
+                    onPress: () => openEdit(t),
+                  },
+                ]}
+                rows={[
+                  [
+                    'Clients',
+                    `${clientsOf(t._id).length}${max ? ` / ${max}` : ''}`,
+                  ],
+                  ['PT packages', ptOf(t._id).length],
+                  [
+                    'PT rate',
+                    t.trainerProfile?.ptRate
+                      ? inr(t.trainerProfile.ptRate)
+                      : '—',
+                  ],
+                  [
+                    'Commission',
+                    t.trainerProfile?.commissionPercent != null
+                      ? `${t.trainerProfile.commissionPercent}%`
+                      : '—',
+                  ],
+                  ['Shift', t.trainerProfile?.shift],
+                  ['Phone', t.phone],
+                  ['Email', t.email],
+                  ['Gender', titleCase(t.trainerProfile?.gender || '')],
+                  [
+                    'Date of birth',
+                    t.trainerProfile?.dob ? fmtDate(t.trainerProfile.dob) : '',
+                  ],
+                  [
+                    'Joined',
+                    t.trainerProfile?.joiningDate
+                      ? fmtDate(t.trainerProfile.joiningDate)
+                      : '',
+                  ],
+                  [
+                    'Employment',
+                    titleCase(t.trainerProfile?.employmentType || ''),
+                  ],
+                  [
+                    'Experience',
+                    t.trainerProfile?.experienceYears != null
+                      ? `${t.trainerProfile.experienceYears} yrs`
+                      : '',
+                  ],
+                  [
+                    'Certifications',
+                    (t.trainerProfile?.certifications || []).join(', '),
+                  ],
+                  ['Languages', (t.trainerProfile?.languages || []).join(', ')],
+                  [
+                    'Monthly salary',
+                    t.monthlySalary ? inr(t.monthlySalary) : '',
+                  ],
+                ]}
+              />
+            );
+          })}
+          <TableFoot />
+        </>
       )}
 
       <Sheet

@@ -20,6 +20,7 @@ function crud(Model, opts = {}) {
     sort = "-createdAt",
     beforeCreate,
     beforeSave,
+    afterSave, // (doc, req) after create or update; fire-and-forget
   } = opts;
   const clean = (b) =>
     Object.fromEntries(
@@ -83,6 +84,7 @@ function crud(Model, opts = {}) {
       doc,
       `Created ${mod || "record"} ${doc.name || doc.title || doc.code || doc.number || doc._id}`,
     );
+    if (afterSave) afterSave(doc, req);
     res.status(201).json({ success: true, data: doc });
   });
 
@@ -98,6 +100,7 @@ function crud(Model, opts = {}) {
       doc,
       `Updated ${mod || "record"} ${doc.name || doc.title || doc.code || doc.number || doc._id}`,
     );
+    if (afterSave) afterSave(doc, req);
     res.json({ success: true, data: doc });
   });
 

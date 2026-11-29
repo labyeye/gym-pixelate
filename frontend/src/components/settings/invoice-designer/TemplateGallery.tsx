@@ -52,15 +52,23 @@ export function TemplateGallery({
   const thumbH = (THUMB * dims.h) / dims.w;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
       <div
         className="bg-white border-2 border-black w-full max-w-6xl max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-3 px-5 py-3 border-b-2 border-black">
           <h3 className="font-black text-lg">Templates</h3>
-          <p className="text-xs text-black/50">Pick a paper size, then a design. You can change everything after.</p>
-          <button onClick={onClose} className="ml-auto border-2 border-black p-1 hover:bg-gray-50">
+          <p className="text-xs text-black/50">
+            Pick a paper size, then a design. You can change everything after.
+          </p>
+          <button
+            onClick={onClose}
+            className="ml-auto border-2 border-black p-1 hover:bg-gray-50"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -71,7 +79,9 @@ export function TemplateGallery({
               onClick={() => setPage(k)}
               className={cn(
                 "border-2 border-black px-3 py-1.5 text-xs font-bold",
-                page === k ? "bg-[#024BAB] text-white" : "bg-white hover:bg-[#FFDE00]/40",
+                page === k
+                  ? "bg-[#024BAB] text-white"
+                  : "bg-white hover:bg-[#FFDE00]/40",
               )}
             >
               {PAGE_SIZES[k].label}
@@ -79,7 +89,12 @@ export function TemplateGallery({
           ))}
         </div>
         <div className="overflow-y-auto p-5 bg-[#f3f4f6]">
-          <div className="grid gap-5" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB + 16}px, 1fr))` }}>
+          <div
+            className="grid gap-5"
+            style={{
+              gridTemplateColumns: `repeat(auto-fill, minmax(${THUMB + 16}px, 1fr))`,
+            }}
+          >
             {list.map((t) => (
               <button
                 key={t.key}
@@ -93,7 +108,11 @@ export function TemplateGallery({
                 >
                   <div
                     className="pointer-events-none absolute top-0 left-0 origin-top-left"
-                    style={{ width: canvasW, transform: `scale(${scale})`, marginLeft: -4 * scale }}
+                    style={{
+                      width: canvasW,
+                      transform: `scale(${scale})`,
+                      marginLeft: -4 * scale,
+                    }}
                   >
                     <DesignerCanvas
                       template={t.tpl}

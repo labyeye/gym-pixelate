@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Alert,
   Linking,
   Share,
   Text,
@@ -44,14 +43,21 @@ import {
   Pair,
   Pill,
   Screen,
-  SearchBox,
   Select,
   Sheet,
   Tabs,
   notify,
   Rise,
+  MiniStat,
+  MiniStatRow,
 } from '../components/ui';
 import ExportSheet, { ExportSpec } from '../components/ExportSheet';
+import HeaderIconBtn from '../components/common/HeaderIconBtn';
+import HeaderMenu, { MenuItem } from '../components/common/HeaderMenu';
+import CompactRow, { TableFoot, TableHead } from '../components/DetailsReveal';
+import { BadgeCheck, Clock3, Users, Wallet } from 'lucide-react-native';
+import { showAlert } from '../components/AppAlert';
+import { fetchAllPages } from '../utils/fetchAll';
 
 const GOALS = [
   'weight_loss',
@@ -194,6 +200,8 @@ export default function MembersScreen() {
     () => gym.members.list(params),
     [params],
   );
+  // gym-wide plan counts (the memberships list returns them regardless of filters)
+  const kpi = useFetch(() => gym.memberships.list({ page: 1, limit: 1 }), []);
   const members: any[] = data?.data || [];
   const t = Number(tab);
   const isNew = editing === 'new';
@@ -308,7 +316,7 @@ export default function MembersScreen() {
   };
 
   const remove = (m: any) =>
-    Alert.alert(
+    showAlert(
       `Delete ${m.name}?`,
       'Members with plan or invoice history are deactivated instead of erased.',
       [
@@ -351,8 +359,7 @@ export default function MembersScreen() {
         { header: 'Dues', value: (m: any) => m.currentMembership?.due || 0 },
       ],
       rows: async () =>
-        (await gym.members.list({ ...params, page: 1, limit: 1000 })).data ||
-        [],
+        fetchAllPages(pg => gym.members.list({ ...params, ...pg })),
     });
 
   // "name, phone, email, gender" per line (a header line is skipped)
@@ -407,190 +414,173 @@ export default function MembersScreen() {
   return (
     <Screen
       title="Members"
+      search={{
+        value: search,
+        onChange: v => {
+          setSearch(v);
+          setPage(1);
+        },
+        placeholder: 'Name, phone or member code…',
+      }}
       refreshing={loading && !!data}
       onRefresh={reload}
       right={
         <>
-          <Btn
-            small
-            label="Export"
-            icon={<Download />}
-            onPress={exportMembers}
-          />
-          {canWrite && (
-            <Btn
-              small
-              label="Import"
-              icon={<Upload />}
-              onPress={() => setSheet('import')}
-            />
-          )}
-          <Btn
-            small
-            label="Sort"
-            icon={<ArrowUpDown />}
-            onPress={() => setSheet('sort')}
-          />
-          <Btn
-            small
+          <HeaderIconBtn
             label="Filter"
-            icon={
-              <SlidersHorizontal color={filtersOn ? C.secondary : C.black} />
-            }
+            icon={<SlidersHorizontal size={22} color={C.black} />}
+            dot={filtersOn}
             onPress={() => setSheet('filter')}
           />
+          <HeaderMenu>
+            <MenuItem
+              icon={ArrowUpDown}
+              label="Sort"
+              onPress={() => setSheet('sort')}
+            />
+            <MenuItem icon={Download} label="Export" onPress={exportMembers} />
+            {canWrite && (
+              <MenuItem
+                icon={Upload}
+                label="Import"
+                onPress={() => setSheet('import')}
+              />
+            )}
+          </HeaderMenu>
           {canWrite && (
             <Btn small label="Add" icon={<Plus />} onPress={openNew} />
           )}
         </>
       }
     >
-      <SearchBox
-        value={search}
-        onChange={v => {
-          setSearch(v);
-          setPage(1);
-        }}
-        placeholder="Name, phone or member code…"
-      />
+      <MiniStatRow>
+        <MiniStat
+          label="Members"
+          value={data?.total ?? members.length}
+          icon={Users}
+          color="#024BAB"
+        />
+        <MiniStat
+          label="Active plans"
+          value={kpi.data?.counts?.active ?? 0}
+          icon={BadgeCheck}
+          color="#00C48C"
+        />
+        <MiniStat
+          label="Expiring 7d"
+          value={kpi.data?.counts?.expiring ?? 0}
+          icon={Clock3}
+          color="#FA731C"
+        />
+        <MiniStat
+          label="With dues"
+          value={kpi.data?.counts?.dues ?? 0}
+          icon={Wallet}
+          color="#EF4444"
+        />
+      </MiniStatRow>
 
       {loading && !data ? (
         <Loader />
       ) : members.length === 0 ? (
         <Empty text="No members found" />
       ) : (
-        members.map(m => {
-          const c = m.currentMembership;
-          const left = c ? daysFromNow(c.endDate) : null;
-          const tone =
-            left == null
-              ? C.black
-              : left < 0
-              ? C.danger
-              : left <= 7
-              ? '#C2410C'
-              : '#15803D';
-          return (
-            <Rise key={m._id}>
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => nav.navigate('MemberProfile', { id: m._id })}
-                style={[S.card, { padding: 12 }]}
-              >
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <Avatar uri={m.photo} name={m.name} size={48} round />
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3} numberOfLines={1}>
-                      {m.name}
-                    </Text>
-                    <Text style={S.small} numberOfLines={1}>
-                      {m.memberCode} · {m.phone}
-                    </Text>
-                  </View>
-                  <Pill value={m.status} />
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    marginTop: 10,
-                    borderTopWidth: 1,
-                    borderColor: '#E5E7EB',
-                    paddingTop: 8,
-                  }}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        S.small,
-                        { fontSize: 10, textTransform: 'uppercase' },
-                      ]}
-                    >
-                      Plan
-                    </Text>
-                    <Text
-                      style={[S.body, { fontFamily: FONT.bold }]}
-                      numberOfLines={1}
-                    >
-                      {c ? c.planName : 'No plan'}
-                    </Text>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={[
-                        S.small,
-                        { fontSize: 10, textTransform: 'uppercase' },
-                      ]}
-                    >
-                      {c?.due > 0 ? 'Dues' : 'Valid till'}
-                    </Text>
-                    {c?.due > 0 ? (
-                      <Text
-                        style={[
-                          S.body,
-                          { fontFamily: FONT.bold, color: C.danger },
-                        ]}
-                      >
-                        {inr(c.due)}
-                      </Text>
-                    ) : (
-                      <Text
-                        style={[S.body, { fontFamily: FONT.bold, color: tone }]}
-                        numberOfLines={1}
-                      >
-                        {c
-                          ? `${fmtDate(c.endDate)} · ${
-                              left! < 0 ? `${-left!}d ago` : `${left}d`
-                            }`
-                          : '—'}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-                <View style={[S.rowBetween, { marginTop: 6 }]}>
-                  <Btn
-                    small
-                    label={c ? 'Renew' : 'Sell'}
-                    onPress={() => setSell(m)}
-                  />
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <TouchableOpacity
-                      hitSlop={8}
-                      style={{ padding: 6 }}
-                      onPress={() => {
+        <>
+          <TableHead label="Member" />
+          {members.map(m => {
+            const c = m.currentMembership;
+            const left = c ? daysFromNow(c.endDate) : null;
+            const tone =
+              left == null
+                ? C.black
+                : left < 0
+                  ? C.danger
+                  : left <= 7
+                    ? '#C2410C'
+                    : '#15803D';
+            return (
+              <Rise key={m._id}>
+                <CompactRow
+                  avatar={
+                    <Avatar uri={m.photo} name={m.name} size={32} round />
+                  }
+                  title={m.name}
+                  sub={m.memberCode}
+                  status={<Pill value={m.status} />}
+                  onPress={() => nav.navigate('MemberProfile', { id: m._id })}
+                  actions={[
+                    {
+                      label: 'Open profile',
+                      onPress: () =>
+                        nav.navigate('MemberProfile', { id: m._id }),
+                    },
+                    {
+                      label: c ? 'Renew plan' : 'Sell plan',
+                      onPress: () => setSell(m),
+                    },
+                    {
+                      label: 'WhatsApp',
+                      onPress: () => {
                         const u = waLink(m.phone, `Hi ${m.name}, `);
                         if (u) Linking.openURL(u);
-                      }}
-                      accessibilityLabel="WhatsApp"
-                    >
-                      <WhatsAppIcon size={20} />
-                    </TouchableOpacity>
-                    {canWrite && (
-                      <IconBtn
-                        icon={Pencil}
-                        label="Edit"
-                        onPress={() => openEdit(m)}
-                      />
-                    )}
-                    {canWrite && (
-                      <IconBtn
-                        icon={Trash2}
-                        label="Delete"
-                        color={C.danger}
-                        onPress={() => remove(m)}
-                      />
-                    )}
-                  </View>
-                </View>
-              </TouchableOpacity>
-            </Rise>
-          );
-        })
+                      },
+                    },
+                    {
+                      label: 'Edit',
+                      onPress: () => openEdit(m),
+                      hidden: !canWrite,
+                    },
+                    {
+                      label: 'Delete',
+                      onPress: () => remove(m),
+                      color: C.danger,
+                      hidden: !canWrite,
+                    },
+                  ]}
+                  rows={[
+                    ['Phone', m.phone],
+                    ['Email', m.email],
+                    ['Plan', c ? c.planName : 'No plan'],
+                    ['Plan status', c ? <Pill value={c.status} /> : null],
+                    [
+                      'Valid till',
+                      c ? (
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: tone,
+                            fontFamily: FONT.bold,
+                          }}
+                        >
+                          {fmtDate(c.endDate)} ·{' '}
+                          {left! < 0 ? `${-left!}d ago` : `${left}d left`}
+                        </Text>
+                      ) : null,
+                    ],
+                    [
+                      'Dues',
+                      c?.due > 0 ? (
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            color: C.danger,
+                            fontFamily: FONT.bold,
+                          }}
+                        >
+                          {inr(c.due)}
+                        </Text>
+                      ) : null,
+                    ],
+                    ['Gender', m.gender],
+                    ['Goal', m.fitness?.goal?.replace(/_/g, ' ')],
+                    ['Joined', fmtDate(m.createdAt)],
+                  ]}
+                />
+              </Rise>
+            );
+          })}
+          <TableFoot />
+        </>
       )}
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
 

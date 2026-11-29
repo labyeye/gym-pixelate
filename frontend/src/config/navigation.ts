@@ -87,7 +87,13 @@ const allGroups: NavGroup[] = [
         title: "Leave",
         href: "/leave",
         icon: Palmtree,
-        roles: ["gym_owner", "branch_manager", "receptionist", "trainer", "accountant"],
+        roles: [
+          "gym_owner",
+          "branch_manager",
+          "receptionist",
+          "trainer",
+          "accountant",
+        ],
       },
       {
         title: "Payroll",

@@ -511,8 +511,7 @@ const renewals = asyncHandler(async (req, res) => {
   })
     .populate("memberId", "name phone memberCode whatsappOptIn")
     .sort("endDate")
-    .limit(500)
-    .lean();
+    .lean(); // no cap: the date window bounds it, and exports must include every row
   // skip anyone who already renewed (has a later membership)
   const ids = rows.map((r) => r.memberId?._id).filter(Boolean);
   const later = await Membership.find({
@@ -915,8 +914,7 @@ const newMembers = asyncHandler(async (req, res) => {
   const members = await Member.find(q)
     .select("name phone memberCode source gender createdAt")
     .sort("-createdAt")
-    .limit(1000)
-    .lean();
+    .lean(); // no cap: the from/to range bounds it, and exports must include every row
   const ms = await Membership.find({
     memberId: { $in: members.map((x) => x._id) },
     status: { $ne: "cancelled" },

@@ -16,6 +16,7 @@ import { gym } from "@/services/gymApi";
 import { useNotify } from "@/components/ui/Notification";
 import { titleCase } from "@/components/gym/kit";
 import { cn } from "@/lib/utils";
+import { payWithCashfree } from "@/lib/cashfree";
 
 type Step = "gym" | "plan" | "payment";
 const STEPS: { id: Step; label: string }[] = [
@@ -455,11 +456,13 @@ export default function OnboardingPage() {
                     k="Term"
                     v={CYCLES.find((c) => c.id === cycle)?.label || ""}
                   />
+                  {total != null && <Row k="Price" v={rupees(total)} muted />}
                   {total != null && (
-                    <Row k="Price" v={rupees(total)} muted />
-                  )}
-                  {total != null && (
-                    <Row k="GST (18%)" v={rupees(Math.round(total * 0.18))} muted />
+                    <Row
+                      k="GST (18%)"
+                      v={rupees(Math.round(total * 0.18))}
+                      muted
+                    />
                   )}
                   <div className="border-t-2 border-black pt-3 flex justify-between items-center">
                     <span className="font-bold text-sm uppercase">
@@ -484,7 +487,10 @@ export default function OnboardingPage() {
                 ) : (
                   <>
                     <ExternalLink className="w-5 h-5" />
-                    Pay {total != null ? rupees(Math.round(total * 1.18)) : ""} via Cashfree
+                    Pay {total != null
+                      ? rupees(Math.round(total * 1.18))
+                      : ""}{" "}
+                    via Cashfree
                   </>
                 )}
               </button>

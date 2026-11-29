@@ -8,4 +8,4 @@ export const onTermsRequired = (fn: L) => {
     ls.delete(fn);
   };
 };
-export const announceTerms = () => ls.forEach((f) => f());
+export const announceTerms = () => ls.forEach(f => f());

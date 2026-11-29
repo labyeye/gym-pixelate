@@ -2,7 +2,16 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { C, FONT } from '../../theme';
 import FadeInUp from '../motion/FadeInUp';
-import AnimatedBarChart from './AnimatedBarChart';
+import Svg, {
+  Circle,
+  Defs,
+  LinearGradient,
+  Stop,
+  Line as SvgLine,
+  Path,
+  Rect,
+  Text as SvgText,
+} from 'react-native-svg';
 
 export interface Point {
   /** yyyy-mm-dd for daily points, "Oct 26" style label for monthly points */
@@ -86,12 +95,168 @@ export default function RangeChart({
           ))}
         </View>
       </View>
-      <AnimatedBarChart
-        series={[{ key: 'v', label: title, color }]}
-        data={points.map(p => ({ label: p.label, values: { v: p.value } }))}
-        format={format}
-      />
+      <LineChart points={points} color={color} format={format} />
     </FadeInUp>
+  );
+}
+
+/**
+ * Smooth curve through the points (monotone cubic, same idea as recharts' "monotone"):
+ * bends between points but never overshoots, so a 0 day never dips below the axis.
+ */
+function smoothPath(p: number[][]) {
+  const n = p.length;
+  if (!n) return '';
+  const f = (v: number) => v.toFixed(1);
+  if (n < 3)
+    return p.map(([px, py], i) => `${i ? 'L' : 'M'}${f(px)},${f(py)}`).join(' ');
+  const dx = p.slice(1).map((q, i) => q[0] - p[i][0]);
+  const sl = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (dx[i] || 1));
+  const m = p.map((_, i) =>
+    i === 0
+      ? sl[0]
+      : i === n - 1
+      ? sl[n - 2]
+      : sl[i - 1] * sl[i] <= 0
+      ? 0
+      : (3 * (dx[i - 1] + dx[i])) /
+        ((2 * dx[i] + dx[i - 1]) / sl[i - 1] + (dx[i] + 2 * dx[i - 1]) / sl[i]),
+  );
+  let d = `M${f(p[0][0])},${f(p[0][1])}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i] / 3;
+    d += ` C${f(p[i][0] + h)},${f(p[i][1] + m[i] * h)} ${f(p[i + 1][0] - h)},${f(
+      p[i + 1][1] - m[i + 1] * h,
+    )} ${f(p[i + 1][0])},${f(p[i + 1][1])}`;
+  }
+  return d;
+}
+
+/** Line chart matching the web dashboard (recharts LineChart: dashed grid, 3px line, outlined dots). */
+function LineChart({
+  points,
+  color,
+  format,
+}: {
+  points: { label: string; value: number }[];
+  color: string;
+  format: (n: number) => string;
+}) {
+  const [w, setW] = useState(0);
+  const [sel, setSel] = useState<number | null>(null);
+  const H = 160;
+  const padL = 44;
+  const padR = 10;
+  const padT = 10;
+  const padB = 22;
+  const max = Math.max(1, ...points.map(p => p.value));
+  const n = points.length;
+  const x = (i: number) =>
+    padL + (n <= 1 ? (w - padL - padR) / 2 : (i * (w - padL - padR)) / (n - 1));
+  const y = (v: number) => padT + (1 - v / max) * (H - padT - padB);
+  const d = smoothPath(points.map((p, i) => [x(i), y(p.value)]));
+  const base = y(0);
+  const area =
+    n > 1 ? `${d} L${x(n - 1).toFixed(1)},${base} L${x(0).toFixed(1)},${base} Z` : '';
+  const gradId = `rc-${color.replace('#', '')}`;
+  const ticks = [0, 0.5, 1].map(t => Math.round(max * t));
+  const short = (v: number) => {
+    const s = format(v);
+    return s.length > 7 && v >= 1000 ? format(Math.round(v / 1000)) + 'k' : s;
+  };
+  return (
+    <View
+      onLayout={e => setW(e.nativeEvent.layout.width)}
+      style={{ height: H }}
+    >
+      {w > 0 && (
+        <Svg width={w} height={H}>
+          <Defs>
+            <LinearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={color} stopOpacity={0.35} />
+              <Stop offset="1" stopColor={color} stopOpacity={0.02} />
+            </LinearGradient>
+          </Defs>
+          {ticks.map((t, i) => (
+            <React.Fragment key={i}>
+              <SvgLine
+                x1={padL}
+                x2={w - padR}
+                y1={y(t)}
+                y2={y(t)}
+                stroke="#E5E7EB"
+                strokeDasharray="3 3"
+              />
+              <SvgText
+                x={padL - 6}
+                y={y(t) + 3}
+                fontSize={9}
+                fontWeight="700"
+                fill={C.black}
+                textAnchor="end"
+              >
+                {short(t)}
+              </SvgText>
+            </React.Fragment>
+          ))}
+          {!!area && <Path d={area} fill={`url(#${gradId})`} />}
+          <Path
+            d={d}
+            stroke={color}
+            strokeWidth={3}
+            fill="none"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+          {points.map((p, i) => (
+            <React.Fragment key={i}>
+              {n <= 31 && (
+                <Circle
+                  cx={x(i)}
+                  cy={y(p.value)}
+                  r={sel === i ? 5 : 3}
+                  fill={color}
+                  stroke="#0A0A0A"
+                  strokeWidth={1.5}
+                />
+              )}
+              {!!p.label && (
+                <SvgText
+                  x={x(i)}
+                  y={H - 6}
+                  fontSize={10}
+                  fontWeight="700"
+                  fill={C.black}
+                  textAnchor="middle"
+                >
+                  {p.label}
+                </SvgText>
+              )}
+              <Rect
+                x={x(i) - 12}
+                y={0}
+                width={24}
+                height={H}
+                fill="transparent"
+                onPress={() => setSel(sel === i ? null : i)}
+              />
+            </React.Fragment>
+          ))}
+          {sel !== null && points[sel] && (
+            <SvgText
+              x={Math.min(Math.max(x(sel), padL + 30), w - 30)}
+              y={Math.max(y(points[sel].value) - 10, 12)}
+              fontSize={11}
+              fontWeight="700"
+              fill={C.black}
+              textAnchor="middle"
+            >
+              {format(points[sel].value)}
+            </SvgText>
+          )}
+        </Svg>
+      )}
+    </View>
   );
 }
 

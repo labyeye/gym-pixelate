@@ -15,13 +15,17 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 export const fmtDate = (d?: string | Date | null) => {
   if (!d) return '—';
   const x = new Date(d);
-  return isNaN(+x) ? '—' : `${p2(x.getDate())}-${p2(x.getMonth() + 1)}-${x.getFullYear()}`;
+  return isNaN(+x)
+    ? '—'
+    : `${p2(x.getDate())}-${p2(x.getMonth() + 1)}-${x.getFullYear()}`;
 };
 /** DD-MM-YYYY, HH:MM */
 export const fmtDateTime = (d?: string | Date | null) => {
   if (!d) return '—';
   const x = new Date(d);
-  return isNaN(+x) ? '—' : `${fmtDate(x)}, ${p2(x.getHours())}:${p2(x.getMinutes())}`;
+  return isNaN(+x)
+    ? '—'
+    : `${fmtDate(x)}, ${p2(x.getHours())}:${p2(x.getMinutes())}`;
 };
 export const fmtTime = (d?: string | Date | null) =>
   d

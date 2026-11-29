@@ -23,6 +23,7 @@ import {
   Users,
   Wallet,
   Wrench,
+  Trash2,
 } from 'lucide-react-native';
 import { UserRole } from '../contexts/AuthContext';
 import { ModuleFlags, routeEnabled } from '../config/modules';
@@ -200,7 +201,13 @@ const groups: NavGroup[] = [
         icon: Coins,
         roles: ['gym_owner', 'branch_manager'],
       },
-      { title: 'Support', route: 'Support', icon: Headphones, roles: ['gym_owner', 'branch_manager'] },
+      {
+        title: 'Support',
+        route: 'Support',
+        icon: Headphones,
+        roles: ['gym_owner', 'branch_manager'],
+      },
+      { title: 'Recycle Bin', route: 'Trash', icon: Trash2, roles: MANAGERS },
       { title: 'Security', route: 'Security', icon: ShieldCheck, roles: ALL },
       { title: 'Settings', route: 'Settings', icon: Settings, roles: ALL },
     ],

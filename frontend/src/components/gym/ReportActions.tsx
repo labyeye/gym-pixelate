@@ -34,7 +34,10 @@ export function ReportActions({
   });
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<PageSize | "">("");
-  useEffect(() => localStorage.setItem(storeKey, JSON.stringify(hidden)), [storeKey, hidden]);
+  useEffect(
+    () => localStorage.setItem(storeKey, JSON.stringify(hidden)),
+    [storeKey, hidden],
+  );
 
   const keep = spec.headers.map((h) => !hidden.includes(h));
   const picked: ReportSpec = {
@@ -51,7 +54,8 @@ export function ReportActions({
     <div className="mb-4">
       <div className="flex flex-wrap gap-2 justify-end items-center">
         <Btn light onClick={() => setOpen((o) => !o)}>
-          <Columns3 className="w-4 h-4" /> Columns ({picked.headers.length}/{spec.headers.length})
+          <Columns3 className="w-4 h-4" /> Columns ({picked.headers.length}/
+          {spec.headers.length})
         </Btn>
         <select
           className="border-2 border-black px-2 py-2 text-xs font-bold bg-white"
@@ -81,7 +85,10 @@ export function ReportActions({
         {suggested
           ? `${picked.headers.length} columns fit on ${suggested}${suggested !== "A4 portrait" ? " — print in landscape" : ""}.`
           : `${picked.headers.length} columns are too wide even for A3 landscape — untick a few, or it prints in small wrapped text.`}
-        {page && suggested && page !== suggested && PAGES.indexOf(page) < PAGES.indexOf(suggested)
+        {page &&
+        suggested &&
+        page !== suggested &&
+        PAGES.indexOf(page) < PAGES.indexOf(suggested)
           ? ` ${page} will be cramped.`
           : ""}
       </p>
@@ -91,14 +98,24 @@ export function ReportActions({
             <button className="underline" onClick={() => setHidden([])}>
               Select all
             </button>
-            <button className="underline" onClick={() => setHidden(spec.headers.slice(1))}>
+            <button
+              className="underline"
+              onClick={() => setHidden(spec.headers.slice(1))}
+            >
               Only first
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-1">
             {spec.headers.map((h) => (
-              <label key={h} className="flex items-center gap-2 text-sm cursor-pointer">
-                <input type="checkbox" checked={!hidden.includes(h)} onChange={() => toggle(h)} />
+              <label
+                key={h}
+                className="flex items-center gap-2 text-sm cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(h)}
+                  onChange={() => toggle(h)}
+                />
                 {h}
               </label>
             ))}

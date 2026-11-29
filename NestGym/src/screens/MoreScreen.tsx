@@ -1,20 +1,18 @@
 import React, { useState } from 'react';
 import {
-  Alert,
-  Dimensions,
   Image,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { LogOut, Search, Settings, X } from 'lucide-react-native';
+import { ChevronRight, LogOut, Search, Star, User } from 'lucide-react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { navGroupsForRole } from '../navigation/navConfig';
 import { C, FONT } from '../theme';
 import { Screen } from '../components/ui';
+import { showAlert } from '../components/AppAlert';
 
 const DESC: Record<string, string> = {
   Members: 'Profiles, plans & dues',
@@ -35,10 +33,10 @@ const DESC: Record<string, string> = {
   Announcements: 'Notices for members',
   Subscription: 'Your NestGym plan',
   Credits: 'WhatsApp balance & usage',
+  Trash: 'Restore deleted members, plans & products',
   Security: 'Password, 2FA & devices',
   Settings: 'Gym & app configuration',
 };
-const TILE_W = (Dimensions.get('window').width - 32 - 12) / 2;
 const COLORS = [
   C.primary,
   C.secondary,
@@ -67,111 +65,94 @@ export default function MoreScreen() {
     .filter(g => g.items.length);
 
   const confirmLogout = () =>
-    Alert.alert('Logout', 'Are you sure?', [
+    showAlert('Logout', 'Are you sure?', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Logout', style: 'destructive', onPress: () => logout() },
     ]);
 
   return (
-    <Screen title="More">
+    <Screen
+      title="More"
+      search={{
+        value: query,
+        onChange: setQuery,
+        placeholder: 'Search features…',
+      }}
+    >
+      {/* Compact profile hero (NestLeads style) */}
       <View style={styles.hero}>
-        <View style={styles.heroTop}>
+        <View>
           <View style={styles.avatar}>
             {user?.avatar ? (
-              <Image
-                source={{ uri: user.avatar }}
-                style={{ width: '100%', height: '100%' }}
-              />
+              <Image source={{ uri: user.avatar }} style={styles.avatarImg} />
             ) : (
               <Text style={styles.avatarText}>
                 {(user?.name || 'U')[0].toUpperCase()}
               </Text>
             )}
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>
-              {user?.name || 'User'}
-            </Text>
-            <Text style={styles.email} numberOfLines={1}>
-              {user?.email || tenant?.name || 'NestGym'}
-            </Text>
-            <View style={styles.rolePill}>
-              <Text style={styles.roleText}>
-                {(user?.role || '').replace(/_/g, ' ').toUpperCase()}
-              </Text>
-            </View>
+          <View style={styles.starBadge}>
+            <Star size={11} color="#000" fill="#000" />
           </View>
         </View>
-        <View style={styles.heroBtns}>
-          <TouchableOpacity
-            style={[styles.heroBtn, { backgroundColor: '#eff6ff' }]}
-            onPress={() => nav.navigate('Settings')}
-          >
-            <Settings size={15} color={C.primary} />
-            <Text style={[styles.heroBtnText, { color: C.primary }]}>
-              Settings
+        <View style={{ flex: 1 }}>
+          <Text style={styles.name} numberOfLines={1}>
+            {user?.name || 'User'}
+          </Text>
+          <Text style={styles.email} numberOfLines={1}>
+            {user?.email || tenant?.name || 'NestGym'}
+          </Text>
+          <View style={styles.rolePill}>
+            <Text style={styles.roleText}>
+              {(user?.role || '').replace(/_/g, ' ').toUpperCase()}
             </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.heroBtn, { backgroundColor: '#fef2f2' }]}
-            onPress={confirmLogout}
-          >
-            <LogOut size={15} color={C.danger} />
-            <Text style={[styles.heroBtnText, { color: C.danger }]}>
-              Logout
-            </Text>
-          </TouchableOpacity>
+          </View>
         </View>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: '#eff6ff' }]}
+          onPress={() => nav.navigate('Settings')}
+          accessibilityLabel="Settings"
+        >
+          <User size={18} color={C.primary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.iconBtn, { backgroundColor: '#fef2f2' }]}
+          onPress={confirmLogout}
+          accessibilityLabel="Logout"
+        >
+          <LogOut size={18} color={C.danger} />
+        </TouchableOpacity>
       </View>
 
-      <View style={styles.searchBox}>
-        <Search size={16} color="#000" />
-        <TextInput
-          style={styles.searchInput}
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Search features..."
-          placeholderTextColor="#64748b"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        {!!query && (
-          <TouchableOpacity onPress={() => setQuery('')} hitSlop={8}>
-            <X size={16} color="#000" />
-          </TouchableOpacity>
-        )}
-      </View>
-
+      {/* Grouped list cards (NestLeads style) */}
       {sections.map((g, gi) => {
         const color = COLORS[gi % COLORS.length];
         return (
-          <View key={g.label} style={{ marginBottom: 18 }}>
+          <View key={g.label} style={{ marginBottom: 22 }}>
             <View style={styles.sectionHead}>
-              <Text style={styles.sectionTitle}>{g.label.toUpperCase()}</Text>
+              <View style={[styles.sectionBar, { backgroundColor: color }]} />
+              <Text style={styles.sectionTitle}>{g.label}</Text>
               <View style={styles.sectionLine} />
+              <Text style={styles.sectionCount}>{g.items.length}</Text>
             </View>
-            <View style={styles.grid}>
-              {g.items.map(it => (
+            <View style={styles.listCard}>
+              {g.items.map((it, idx) => (
                 <TouchableOpacity
                   key={it.route}
-                  style={styles.tile}
-                  activeOpacity={0.8}
+                  style={[
+                    styles.listRow,
+                    idx < g.items.length - 1 && styles.listRowDivider,
+                  ]}
+                  activeOpacity={0.7}
                   onPress={() => nav.navigate(it.route)}
                 >
-                  <View
-                    style={[
-                      styles.tileIcon,
-                      { backgroundColor: color + '1A', borderColor: color },
-                    ]}
-                  >
+                  <View style={styles.listIcon}>
                     <it.icon size={22} color={color} />
                   </View>
-                  <Text style={styles.tileLabel} numberOfLines={1}>
+                  <Text style={styles.listLabel} numberOfLines={1}>
                     {it.title}
                   </Text>
-                  <Text style={styles.tileSub} numberOfLines={2}>
-                    {DESC[it.route] || ''}
-                  </Text>
+                  <ChevronRight size={18} color="#6B7280" />
                 </TouchableOpacity>
               ))}
             </View>
@@ -209,27 +190,64 @@ const styles = StyleSheet.create({
     ...box,
     backgroundColor: '#fff',
     padding: 14,
-    gap: 14,
-    marginBottom: 16,
+    marginBottom: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
   },
-  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: {
-    width: 64,
-    height: 64,
+    width: 56,
+    height: 56,
     backgroundColor: C.primary,
     borderWidth: 2,
     borderRightWidth: 4,
     borderBottomWidth: 4,
     borderRightColor: '#0A0A0A',
     borderBottomColor: '#0A0A0A',
-    borderRadius: 8,
+    borderRadius: 50,
     borderColor: '#000',
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  avatarText: { color: '#fff', fontSize: 26, fontFamily: FONT.bold },
-  name: { fontSize: 18, fontFamily: FONT.bold, color: '#000' },
+  avatarImg: { width: '100%', height: '100%' },
+  starBadge: {
+    position: 'absolute',
+    bottom: -4,
+    right: -4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#FFDE00',
+    borderWidth: 2,
+    borderColor: '#000',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: '#fff', fontSize: 22, fontFamily: FONT.bold },
+  iconBtn: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: '#000',
+    borderRadius: 8,
+  },
+  listCard: { ...box, backgroundColor: '#fff', overflow: 'hidden' },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  listRowDivider: { borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
+  listIcon: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  listLabel: { flex: 1, fontSize: 15, fontFamily: FONT.medium, color: '#000' },
+  sectionBar: { width: 4, height: 16, borderRadius: 2 },
+  sectionCount: { fontSize: 11, fontFamily: FONT.bold, color: '#6B7280' },
+  name: { fontSize: 16, fontFamily: FONT.bold, color: '#000' },
   email: {
     fontSize: 12,
     color: '#64748b',
@@ -247,73 +265,19 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   roleText: { fontSize: 10, fontFamily: FONT.bold, color: '#000' },
-  heroBtns: { flexDirection: 'row', gap: 10 },
-  heroBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 10,
-    borderWidth: 2,
-    borderColor: '#000',
-    borderRadius: 8,
-  },
-  heroBtnText: { fontSize: 13, fontFamily: FONT.bold },
-  searchBox: {
-    ...box,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    backgroundColor: '#fff',
-    marginBottom: 18,
-  },
-  searchInput: {
-    flex: 1,
-    paddingVertical: 11,
-    fontSize: 14,
-    color: '#000',
-    fontFamily: FONT.semiBold,
-  },
   sectionHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
     marginBottom: 10,
   },
   sectionTitle: {
-    fontSize: 11,
+    fontSize: 13,
     fontFamily: FONT.bold,
     color: '#000',
-    letterSpacing: 1,
+    letterSpacing: 0.3,
   },
-  sectionLine: { flex: 1, height: 2, backgroundColor: '#000', marginLeft: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: {
-    ...box,
-    width: TILE_W,
-    backgroundColor: '#fff',
-    padding: 12,
-    gap: 6,
-    minHeight: 124,
-  },
-  tileIcon: {
-    width: 44,
-    height: 44,
-    borderWidth: 2,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  tileLabel: { fontSize: 14, fontFamily: FONT.bold, color: '#000' },
-  tileSub: {
-    fontSize: 11,
-    color: '#64748b',
-    fontFamily: FONT.medium,
-    lineHeight: 15,
-  },
+  sectionLine: { flex: 1, height: 1, backgroundColor: '#E5E7EB' },
   version: {
     textAlign: 'center',
     fontSize: 11,

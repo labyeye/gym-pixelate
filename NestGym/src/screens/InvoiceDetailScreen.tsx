@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { Ban, Send, Undo2, Wallet } from 'lucide-react-native';
 import { gym } from '../api/gym';
@@ -20,6 +20,7 @@ import {
   notify,
   RCard,
 } from '../components/ui';
+import { showAlert } from '../components/AppAlert';
 
 const Section = ({ title }: { title: string }) => (
   <Text
@@ -70,7 +71,7 @@ export default function InvoiceDetailScreen() {
     }
   };
   const voidInv = () =>
-    Alert.alert(
+    showAlert(
       `Void ${v.invoiceNumber}?`,
       'Only unpaid invoices can be voided.',
       [

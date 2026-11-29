@@ -60,8 +60,8 @@ function Preview({ tpl }: { tpl: InvoiceTemplate }) {
                   p.align === 'left'
                     ? 'flex-start'
                     : p.align === 'right'
-                    ? 'flex-end'
-                    : 'center',
+                      ? 'flex-end'
+                      : 'center',
               }),
               p.filled && { backgroundColor: T.primary },
             ]}

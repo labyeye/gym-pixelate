@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   RefreshControl,
   ScrollView,
@@ -9,12 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import {
-  BadgeCheck,
-  BadgeX,
-  Clock3,
-  Users,
-} from 'lucide-react-native';
+import { BadgeCheck, BadgeX, Clock3, Users } from 'lucide-react-native';
 import { gym } from '../api/gym';
 import { request } from '../api/api';
 import { isManager, useAuth } from '../contexts/AuthContext';
@@ -39,6 +34,7 @@ export default function DashboardScreen() {
     !!user &&
     ['gym_owner', 'branch_manager', 'receptionist'].includes(user.role);
 
+  const [tab, setTab] = useState(0);
   const sum = useFetch(() => gym.dashboard.summary(), []);
   const charts = useFetch(() => gym.dashboard.charts(), []);
   const renew = useFetch(
@@ -59,9 +55,6 @@ export default function DashboardScreen() {
     [sum, charts, renew, dues, ann, bday, log].forEach(f => f.reload());
   const st = sum.data?.data || {};
   const ch = charts.data?.data || {};
-  const hour = new Date().getHours();
-  const greeting =
-    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
   const today = new Date().getDate();
   const birthdays = (bday.data?.data || []).filter((m: any) => m.day === today);
   const daysLeft = tenant?.planExpiresAt
@@ -124,27 +117,35 @@ export default function DashboardScreen() {
 
   const stats: {
     label: string;
+    title: string;
+    sub: string;
     value: number;
     icon: any;
     color: string;
     route?: string;
   }[] = [
     {
-      label: 'New Today',
-      value: st.newMembersToday ?? 0,
-      icon: Users,
-      color: C.primary,
-      route: 'Members',
-    },
-    {
       label: 'Active',
+      title: 'Active memberships',
+      sub: 'members training now',
       value: st.activeMemberships ?? 0,
       icon: BadgeCheck,
       color: C.success,
       route: 'Members',
     },
     {
+      label: 'New today',
+      title: 'New members today',
+      sub: 'joined today',
+      value: st.newMembersToday ?? 0,
+      icon: Users,
+      color: C.primary,
+      route: 'Members',
+    },
+    {
       label: 'Expired',
+      title: 'Expired memberships',
+      sub: 'need a renewal',
       value: st.expiredMemberships ?? 0,
       icon: BadgeX,
       color: C.danger,
@@ -152,6 +153,8 @@ export default function DashboardScreen() {
     },
     {
       label: 'Renewals 7d',
+      title: 'Renewals due',
+      sub: 'in the next 7 days',
       value: st.pendingRenewals ?? 0,
       icon: Clock3,
       color: C.warning,
@@ -205,39 +208,70 @@ export default function DashboardScreen() {
         )}
 
         <Text style={styles.sectionLabel}>Overview</Text>
-        <View style={styles.grid}>
-          {stats.map((x, i) => {
-            const Icon = x.icon;
-            return (
-              <FadeInUp
-                key={x.label}
-                delay={i * 70}
-                style={styles.statCardWrap}
-              >
+        {/* NestHR-style single "today" card: tabs switch which number shows */}
+        <FadeInUp delay={0} style={styles.todayTabsCard}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.todayTabs}
+          >
+            {stats.map((t, i) => {
+              const active = tab === i;
+              return (
                 <TouchableOpacity
-                  style={styles.statCard}
+                  key={t.label}
                   activeOpacity={0.8}
-                  onPress={() => go(x.route)}
+                  onPress={() => setTab(i)}
+                  style={[
+                    styles.todayTab,
+                    active && {
+                      backgroundColor: t.color,
+                      borderColor: C.black,
+                    },
+                  ]}
                 >
-                  <View
-                    style={[
-                      styles.statIconWrap,
-                      { backgroundColor: x.color + '1A', borderColor: x.color },
-                    ]}
+                  <Text
+                    style={[styles.todayTabText, active && { color: C.white }]}
                   >
-                    <Icon size={14} color={x.color} />
-                  </View>
-                  <View style={styles.statBody}>
-                    <Text style={styles.statLabel} numberOfLines={1}>
-                      {x.label}
-                    </Text>
-                    <AnimatedNumber style={styles.statValue} value={x.value} />
-                  </View>
+                    {t.label}
+                  </Text>
                 </TouchableOpacity>
-              </FadeInUp>
+              );
+            })}
+          </ScrollView>
+          {(() => {
+            const t = stats[tab];
+            const Icon = t.icon;
+            return (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => go(t.route)}
+                style={styles.todayBody}
+              >
+                <View
+                  style={[
+                    styles.statIconWrap,
+                    styles.todayIcon,
+                    { backgroundColor: t.color + '1A', borderColor: t.color },
+                  ]}
+                >
+                  <Icon size={20} color={t.color} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.todayLabel}>{t.title}</Text>
+                  <View style={styles.todayNumRow}>
+                    <AnimatedNumber
+                      key={t.label}
+                      style={[styles.todayNum, { color: t.color }]}
+                      value={t.value}
+                    />
+                    <Text style={styles.todayOf}>{t.sub}</Text>
+                  </View>
+                </View>
+              </TouchableOpacity>
             );
-          })}
-        </View>
+          })()}
+        </FadeInUp>
         {money && !!(ch.revenueByDay || []).length && (
           <RangeChart
             title="Collections"
@@ -369,40 +403,46 @@ const styles = StyleSheet.create({
     marginTop: 10,
     letterSpacing: 0.5,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 8 },
-  statCardWrap: { width: '22%', flexGrow: 1 },
-  statCard: {
-    flex: 1,
+  // Single "today" card with tabs (same as NestHR dashboard)
+  todayTabsCard: {
     borderWidth: 2,
     borderRadius: 8,
-    borderRightWidth: 4,
-    borderBottomWidth: 4,
+    borderRightWidth: 5,
+    borderBottomWidth: 5,
     borderRightColor: '#0A0A0A',
     borderBottomColor: '#0A0A0A',
     borderColor: C.black,
     backgroundColor: C.white,
     padding: 12,
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 10,
+    gap: 14,
+    marginBottom: 8,
   },
-  statBody: { flex: 1, minWidth: 0, alignItems: 'center' },
+  todayTabs: { gap: 6 },
+  todayTab: {
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: C.white,
+  },
+  todayTabText: { fontFamily: FONT.bold, fontSize: 12, color: C.black },
+  todayBody: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  todayIcon: { width: 44, height: 44 },
+  todayLabel: {
+    fontSize: 10,
+    color: C.textMuted,
+    textTransform: 'capitalize',
+    letterSpacing: 0.6,
+  },
+  todayNumRow: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  todayNum: { fontSize: 34, fontWeight: '400', lineHeight: 40 },
+  todayOf: { fontSize: 12, color: C.textMuted },
   statIconWrap: {
-    width: 28,
-    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderRadius: 50,
-  },
-  statValue: { fontSize: 19, fontWeight: '400', color: C.black },
-  statLabel: {
-    fontSize: 8,
-    fontWeight: '400',
-    color: C.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    textAlign: 'center',
   },
   card: {
     backgroundColor: C.white,

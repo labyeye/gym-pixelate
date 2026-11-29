@@ -11,6 +11,8 @@ import {
 
 const PIE = ["#024BAB", "#FA731C", "#00C48C", "#A855F7", "#EF4444", "#14B8A6"];
 import {
+  AlertTriangle,
+  Dumbbell,
   BadgeCheck,
   BadgeX,
   Boxes,
@@ -149,14 +151,52 @@ export default function DashboardPage() {
 
   return (
     <AppLayout title="Dashboard">
-      <div className="mb-5">
-        <h2 className="font-display font-bold text-2xl">
-          {greeting}, {user?.name?.split(" ")[0]}
-        </h2>
-        <p className="text-sm font-medium text-muted-foreground mt-0.5">
-          Here's what's happening at your gym today
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+        <div>
+          <h2 className="font-display font-bold text-2xl text-black">
+            {greeting}, {user?.name?.split(" ")[0]} 👋
+          </h2>
+          <p className="text-sm font-medium text-muted-foreground mt-0.5">
+            Here's what's happening at your gym today
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link to="/members">
+            <button className="border-2 bg-[#024BAB] text-white px-4 py-2 text-sm flex items-center gap-1.5">
+              <Users className="w-4 h-4" /> Members
+            </button>
+          </Link>
+          <Link to="/trainers">
+            <button className="border-2 bg-[#FA731C] text-white px-4 py-2 text-sm flex items-center gap-1.5">
+              <Dumbbell className="w-4 h-4" /> Trainers
+            </button>
+          </Link>
+        </div>
       </div>
+
+      {(st.pendingRenewals > 0 || (money && st.pendingPayments > 0)) && (
+        <div className="flex flex-wrap gap-2 mb-6 p-3 border-2 border-[#FA731C] bg-[#FA731C]/5">
+          <span className="text-xs font-bold text-[#FA731C] uppercase tracking-wider flex items-center gap-1">
+            <AlertTriangle className="w-3.5 h-3.5" /> Action needed
+          </span>
+          {st.pendingRenewals > 0 && (
+            <Link to="/reports">
+              <span className="border-2 p-1 flex items-center gap-1 text-[11px]">
+                <Clock3 className="w-3 h-3" /> {st.pendingRenewals} renewals due
+                in 7 days
+              </span>
+            </Link>
+          )}
+          {money && st.pendingPayments > 0 && (
+            <Link to="/members">
+              <span className="border-2 p-1 flex items-center gap-1 text-[11px]">
+                <Receipt className="w-3 h-3" /> {inr(st.pendingPayments)} dues
+                from {st.membersWithDues ?? 0} members
+              </span>
+            </Link>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
         {[
@@ -182,14 +222,15 @@ export default function DashboardPage() {
             color: "#FA731C",
             sub: `${st.expiredMemberships ?? 0} expired`,
           },
-          money && moduleOn(modules, "pos") && {
-            label: "POS sales this month",
-            n: ch.posByMonth?.at(-1)?.revenue || 0,
-            prefix: "₹",
-            icon: Boxes,
-            color: "#FA731C",
-            sub: `${inr(ch.posByDay?.at(-1)?.revenue || 0)} today`,
-          },
+          money &&
+            moduleOn(modules, "pos") && {
+              label: "POS sales this month",
+              n: ch.posByMonth?.at(-1)?.revenue || 0,
+              prefix: "₹",
+              icon: Boxes,
+              color: "#FA731C",
+              sub: `${inr(ch.posByDay?.at(-1)?.revenue || 0)} today`,
+            },
           money && {
             label: "Dues outstanding",
             n: st.pendingPayments || 0,
@@ -226,8 +267,14 @@ export default function DashboardPage() {
                   seriesName="Collected"
                   color="#024BAB"
                   money
-                  daily={(ch.revenueByDay || []).map((d: any) => ({ key: d.date, value: d.revenue }))}
-                  monthly={(ch.revenueByMonth || []).map((d: any) => ({ key: d.month, value: d.revenue }))}
+                  daily={(ch.revenueByDay || []).map((d: any) => ({
+                    key: d.date,
+                    value: d.revenue,
+                  }))}
+                  monthly={(ch.revenueByMonth || []).map((d: any) => ({
+                    key: d.month,
+                    value: d.revenue,
+                  }))}
                 />
               )}
               {showPos && (
@@ -236,16 +283,28 @@ export default function DashboardPage() {
                   seriesName="POS sales"
                   color="#FA731C"
                   money
-                  daily={(ch.posByDay || []).map((d: any) => ({ key: d.date, value: d.revenue }))}
-                  monthly={(ch.posByMonth || []).map((d: any) => ({ key: d.month, value: d.revenue }))}
+                  daily={(ch.posByDay || []).map((d: any) => ({
+                    key: d.date,
+                    value: d.revenue,
+                  }))}
+                  monthly={(ch.posByMonth || []).map((d: any) => ({
+                    key: d.month,
+                    value: d.revenue,
+                  }))}
                 />
               )}
               <RangeChartPanel
                 title="New memberships"
                 seriesName="New"
                 color="#00C48C"
-                daily={(ch.membersByDay || []).map((d: any) => ({ key: d.date, value: d.count }))}
-                monthly={(ch.membershipGrowth || []).map((d: any) => ({ key: d.month, value: d.newMemberships }))}
+                daily={(ch.membersByDay || []).map((d: any) => ({
+                  key: d.date,
+                  value: d.count,
+                }))}
+                monthly={(ch.membershipGrowth || []).map((d: any) => ({
+                  key: d.month,
+                  value: d.newMemberships,
+                }))}
               />
             </div>
             <div className={grid}>
@@ -253,12 +312,14 @@ export default function DashboardPage() {
                 <Panel title="Recent collections">
                   <MiniList
                     empty="No payments yet"
-                    rows={(st.recentCollections || []).map((r: any, i: number) => ({
-                      id: i,
-                      a: r.name || "Walk-in",
-                      b: `${titleCase(r.method || "")} · ${fmtDate(r.at)}`,
-                      c: inr(r.amount),
-                    }))}
+                    rows={(st.recentCollections || []).map(
+                      (r: any, i: number) => ({
+                        id: i,
+                        a: r.name || "Walk-in",
+                        b: `${titleCase(r.method || "")} · ${fmtDate(r.at)}`,
+                        c: inr(r.amount),
+                      }),
+                    )}
                   />
                 </Panel>
               )}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 import { gym } from '../../api/gym';
 import { isManager, useAuth } from '../../contexts/AuthContext';
@@ -26,6 +26,7 @@ import {
   Pair,
 } from '../../components/ui';
 import { Layers as StatLayers, Users as StatUsers } from 'lucide-react-native';
+import { showAlert } from '../../components/AppAlert';
 
 const GOALS = [
   'weight_loss',
@@ -127,8 +128,8 @@ export default function WorkoutDietScreen() {
         ...(view === 'templates'
           ? { isTemplate: 'true' }
           : view === 'assigned'
-          ? { isTemplate: 'false' }
-          : {}),
+            ? { isTemplate: 'false' }
+            : {}),
       }),
     [tab, view],
   );
@@ -253,7 +254,7 @@ export default function WorkoutDietScreen() {
     }
   };
   const del = (r: any) =>
-    Alert.alert(`Delete "${r.name}"?`, 'This cannot be undone.', [
+    showAlert(`Delete "${r.name}"?`, 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

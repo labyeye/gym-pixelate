@@ -206,8 +206,8 @@ export default function SubscriptionScreen() {
               {p.members == null && !p.custom
                 ? 'Unlimited members'
                 : p.members
-                ? `Up to ${p.members} members`
-                : 'Multi-branch chains'}
+                  ? `Up to ${p.members} members`
+                  : 'Multi-branch chains'}
             </Text>
             {total != null ? (
               <View style={{ marginVertical: 8 }}>

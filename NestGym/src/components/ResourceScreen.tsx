@@ -1,11 +1,7 @@
+import { fetchAllPages } from '../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import {
-  Pencil,
-  Plus,
-  SlidersHorizontal,
-  Trash2,
-} from 'lucide-react-native';
+import { Text, View } from 'react-native';
+import { Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react-native';
 import HeaderIconBtn from './common/HeaderIconBtn';
 import HeaderMenu, { MenuItem } from './common/HeaderMenu';
 import FilterSortModal from './common/FilterSortModal';
@@ -27,7 +23,6 @@ import {
   Pager,
   Pill,
   Screen,
-  SearchBox,
   Select,
   Sheet,
   Tabs,
@@ -36,6 +31,8 @@ import {
 } from './ui';
 import ExportSheet, { ExportSpec } from './ExportSheet';
 import { Download as ExportIcon } from 'lucide-react-native';
+import { TableFoot, TableHead } from './DetailsReveal';
+import { showAlert } from './AppAlert';
 
 export interface FieldDef {
   key: string;
@@ -97,6 +94,8 @@ interface Props {
   back?: boolean;
   /** replace the default card; `actions` is the ready-made icon row */
   renderCard?: (row: any, actions: React.ReactNode) => React.ReactNode;
+  /** renderCard draws its own card (no RCard wrapper) */
+  bareCard?: boolean;
   /** pull the raw list result (some endpoints use a different param name for search) */
   searchParam?: string;
 }
@@ -176,7 +175,7 @@ export default function ResourceScreen(p: Props) {
     if (!sortKey) return raw;
     const k = (r: any) => {
       const v = getPath(r, sortKey);
-      return v && typeof v === 'object' ? v.name || v.title || '' : v ?? '';
+      return v && typeof v === 'object' ? v.name || v.title || '' : (v ?? '');
     };
     return [...raw].sort((a, b) => {
       const x = k(a),
@@ -208,7 +207,7 @@ export default function ResourceScreen(p: Props) {
         value: (r: any) => cell(r, f),
       })),
       rows: async () =>
-        (await p.api.list({ ...params, page: 1, limit: 1000 })).data || [],
+        await fetchAllPages(pg => p.api.list({ ...params, ...pg })),
     });
 
   const openNew = () => {
@@ -225,10 +224,10 @@ export default function ResourceScreen(p: Props) {
         f.type === 'date'
           ? toInputDate(v)
           : f.type === 'datetime'
-          ? toLocalDT(v)
-          : f.type === 'number'
-          ? String(v)
-          : v;
+            ? toLocalDT(v)
+            : f.type === 'number'
+              ? String(v)
+              : v;
     }
     setForm(base);
     setEditing(row);
@@ -272,7 +271,7 @@ export default function ResourceScreen(p: Props) {
   };
 
   const remove = (row: any) =>
-    Alert.alert(`Delete this ${p.noun}?`, 'This cannot be undone.', [
+    showAlert(`Delete this ${p.noun}?`, 'This cannot be undone.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -386,8 +385,8 @@ export default function ResourceScreen(p: Props) {
               f.type === 'number'
                 ? 'decimal-pad'
                 : f.type === 'email'
-                ? 'email-address'
-                : 'default'
+                  ? 'email-address'
+                  : 'default'
             }
             autoCapitalize={f.type === 'email' ? 'none' : undefined}
             placeholder={
@@ -395,8 +394,8 @@ export default function ResourceScreen(p: Props) {
               (f.type === 'date'
                 ? 'YYYY-MM-DD'
                 : f.type === 'datetime'
-                ? 'YYYY-MM-DD HH:mm'
-                : undefined)
+                  ? 'YYYY-MM-DD HH:mm'
+                  : undefined)
             }
             value={v == null ? '' : String(v)}
             onChangeText={set(f.key)}
@@ -411,6 +410,18 @@ export default function ResourceScreen(p: Props) {
       back={p.back}
       refreshing={loading && !!data}
       onRefresh={reload}
+      search={
+        p.searchable !== false
+          ? {
+              value: q,
+              onChange: v => {
+                setQ(v);
+                setPage(1);
+              },
+              placeholder: `Search ${p.noun}s…`,
+            }
+          : undefined
+      }
       right={
         <>
           <HeaderIconBtn
@@ -434,16 +445,6 @@ export default function ResourceScreen(p: Props) {
       }
     >
       {p.stats?.(rows, data?.total ?? rows.length)}
-      {p.searchable !== false && (
-        <SearchBox
-          value={q}
-          onChange={v => {
-            setQ(v);
-            setPage(1);
-          }}
-          placeholder={`Search ${p.noun}s…`}
-        />
-      )}
       <FilterSortModal
         visible={filterOpen}
         onClose={() => setFilterOpen(false)}
@@ -495,101 +496,111 @@ export default function ResourceScreen(p: Props) {
       ) : rows.length === 0 ? (
         <Empty text={`No ${p.noun}s yet`} />
       ) : (
-        rows.map(r => {
-          const c = p.card(r);
-          const acts = [
-            ...(p.rowActions?.(r, reload) || []),
-            ...(canWrite
-              ? [
-                  {
-                    label: 'Edit',
-                    icon: Pencil,
-                    onPress: () => openEdit(r),
-                  } as RowAction,
-                ]
-              : []),
-            ...(owner && p.canDelete !== false
-              ? [
-                  {
-                    label: 'Delete',
-                    icon: Trash2,
-                    tone: 'danger',
-                    onPress: () => remove(r),
-                  } as RowAction,
-                ]
-              : []),
-          ].filter(a => !a.hidden);
-          const actions = acts.length > 0 && (
-            <View
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-            >
-              {acts.map(a =>
-                a.icon ? (
-                  <IconBtn
-                    key={a.label}
-                    icon={a.icon}
-                    label={a.label}
-                    color={
-                      a.tone === 'danger'
-                        ? C.danger
-                        : a.tone === 'primary'
-                        ? C.primary
-                        : C.black
-                    }
-                    onPress={a.onPress}
-                  />
-                ) : (
-                  <Btn
-                    key={a.label}
-                    small
-                    label={a.label}
-                    light={a.tone !== 'primary' && a.tone !== 'danger'}
-                    danger={a.tone === 'danger'}
-                    onPress={a.onPress}
-                  />
-                ),
-              )}
-            </View>
-          );
-          if (p.renderCard)
+        <>
+          {p.bareCard && <TableHead label={titleCase(p.noun)} />}
+          {rows.map(r => {
+            const c = p.card(r);
+            const acts = [
+              ...(p.rowActions?.(r, reload) || []),
+              ...(canWrite
+                ? [
+                    {
+                      label: 'Edit',
+                      icon: Pencil,
+                      onPress: () => openEdit(r),
+                    } as RowAction,
+                  ]
+                : []),
+              ...(owner && p.canDelete !== false
+                ? [
+                    {
+                      label: 'Delete',
+                      icon: Trash2,
+                      tone: 'danger',
+                      onPress: () => remove(r),
+                    } as RowAction,
+                  ]
+                : []),
+            ].filter(a => !a.hidden);
+            const actions = acts.length > 0 && (
+              <View
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+              >
+                {acts.map(a =>
+                  a.icon ? (
+                    <IconBtn
+                      key={a.label}
+                      icon={a.icon}
+                      label={a.label}
+                      color={
+                        a.tone === 'danger'
+                          ? C.danger
+                          : a.tone === 'primary'
+                            ? C.primary
+                            : C.black
+                      }
+                      onPress={a.onPress}
+                    />
+                  ) : (
+                    <Btn
+                      key={a.label}
+                      small
+                      label={a.label}
+                      light={a.tone !== 'primary' && a.tone !== 'danger'}
+                      danger={a.tone === 'danger'}
+                      onPress={a.onPress}
+                    />
+                  ),
+                )}
+              </View>
+            );
+            if (p.renderCard && p.bareCard)
+              return (
+                <React.Fragment key={r._id}>
+                  {p.renderCard(r, actions)}
+                </React.Fragment>
+              );
+            if (p.renderCard)
+              return (
+                <RCard key={r._id} style={S.card}>
+                  {p.renderCard(r, actions)}
+                </RCard>
+              );
             return (
               <RCard key={r._id} style={S.card}>
-                {p.renderCard(r, actions)}
+                <View style={[S.rowBetween, { alignItems: 'flex-start' }]}>
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={S.h3}>{c.title}</Text>
+                    {!!c.subtitle && <Text style={S.small}>{c.subtitle}</Text>}
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                    {!!c.value && <Text style={S.h3}>{c.value}</Text>}
+                    <Pill value={c.pill} />
+                  </View>
+                </View>
+                {c.lines?.map(([k, v]) => (
+                  <View key={k} style={[S.rowBetween, { marginTop: 4 }]}>
+                    <Text style={S.small}>{k}</Text>
+                    <Text
+                      style={[
+                        S.body,
+                        { fontSize: 13, flexShrink: 1, textAlign: 'right' },
+                      ]}
+                    >
+                      {v ?? '—'}
+                    </Text>
+                  </View>
+                ))}
+                {!!actions && (
+                  <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
+                    {actions}
+                  </View>
+                )}
               </RCard>
             );
-          return (
-            <RCard key={r._id} style={S.card}>
-              <View style={[S.rowBetween, { alignItems: 'flex-start' }]}>
-                <View style={{ flex: 1, paddingRight: 8 }}>
-                  <Text style={S.h3}>{c.title}</Text>
-                  {!!c.subtitle && <Text style={S.small}>{c.subtitle}</Text>}
-                </View>
-                <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  {!!c.value && <Text style={S.h3}>{c.value}</Text>}
-                  <Pill value={c.pill} />
-                </View>
-              </View>
-              {c.lines?.map(([k, v]) => (
-                <View key={k} style={[S.rowBetween, { marginTop: 4 }]}>
-                  <Text style={S.small}>{k}</Text>
-                  <Text
-                    style={[
-                      S.body,
-                      { fontSize: 13, flexShrink: 1, textAlign: 'right' },
-                    ]}
-                  >
-                    {v ?? '—'}
-                  </Text>
-                </View>
-              ))}
-              {!!actions && (
-                <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
-                  {actions}
-                </View>
-              )}
-            </RCard>
-          );
-        })
+          })}
+          {p.bareCard && <TableFoot />}
+        </>
       )}
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
       {p.after}

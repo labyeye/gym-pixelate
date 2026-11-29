@@ -36,7 +36,8 @@ const Vendor = require("../models/Vendor");
 /** Vendor bank details are for money roles only: stripped from responses and ignored on writes for everyone else. */
 const VENDOR_BANK = ["bankAccountName", "bankAccountNo", "bankIfsc", "upiId"];
 const guardVendorBank = (req, res, next) => {
-  if (["gym_owner", "branch_manager", "accountant"].includes(req.user?.role)) return next();
+  if (["gym_owner", "branch_manager", "accountant"].includes(req.user?.role))
+    return next();
   for (const k of VENDOR_BANK) if (req.body) delete req.body[k];
   const strip = (d) => {
     const o = d && typeof d.toObject === "function" ? d.toObject() : d;
@@ -45,7 +46,8 @@ const guardVendorBank = (req, res, next) => {
   };
   const json = res.json.bind(res);
   res.json = (b) => {
-    if (b && b.data) b.data = Array.isArray(b.data) ? b.data.map(strip) : strip(b.data);
+    if (b && b.data)
+      b.data = Array.isArray(b.data) ? b.data.map(strip) : strip(b.data);
     return json(b);
   };
   next();
@@ -305,6 +307,9 @@ mount(
     search: ["title"],
     sort: "-pinned -publishAt",
     beforeCreate: stamp("createdBy"),
+    // "Send on WhatsApp" ticked -> message the audience once (memberEvents skips if already sent)
+    afterSave: (doc) =>
+      require("../utils/memberEvents").announcement(doc.tenantId, doc),
   }),
 );
 

@@ -578,7 +578,11 @@ router.post(
       console.error("Cashfree create-order error:", e.message);
       return res
         .status(400)
-        .json({ success: false, message: "Failed to create order", error: e.message });
+        .json({
+          success: false,
+          message: "Failed to create order",
+          error: e.message,
+        });
     }
     await Subscription.findOneAndUpdate(
       { tenant: req.user.tenantId },
@@ -615,21 +619,35 @@ router.post(
   asyncHandler(async (req, res) => {
     const { orderId } = req.body;
     if (!orderId)
-      return res.status(400).json({ success: false, message: "Missing order id" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Missing order id" });
     const sub = await Subscription.findOne({ tenant: req.user.tenantId });
     const mine = sub?.pendingOrder?.razorpayOrderId === orderId;
-    const done = (sub?.invoices || []).some((i) => i.razorpayOrderId === orderId);
+    const done = (sub?.invoices || []).some(
+      (i) => i.razorpayOrderId === orderId,
+    );
     if (!mine && !done)
-      return res.status(404).json({ success: false, message: "Order not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
     if (done) return res.json({ success: true, message: "Payment successful" }); // webhook got there first
     const v = await cashfree.verifyOrder(orderId);
     if (!v.paid)
-      return res.status(400).json({ success: false, message: "Payment not completed yet" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Payment not completed yet" });
     try {
-      await provisionRazorpay({ orderId, paymentId: v.paymentId, gateway: "cashfree" });
+      await provisionRazorpay({
+        orderId,
+        paymentId: v.paymentId,
+        gateway: "cashfree",
+      });
     } catch (e) {
       if (e.refund)
-        return res.status(409).json({ success: false, refund: true, message: e.message });
+        return res
+          .status(409)
+          .json({ success: false, refund: true, message: e.message });
       throw e;
     }
     res.json({ success: true, message: "Payment successful" });

@@ -26,20 +26,4 @@ router.get(
     res.json({ success: true, data });
   }),
 );
-router.post(
-  "/:token/order",
-  asyncHandler(async (req, res) => {
-    res.json({ success: true, data: await links.start(req.params.token) });
-  }),
-);
-router.post(
-  "/:token/verify",
-  asyncHandler(async (req, res) => {
-    res.json({
-      success: true,
-      data: await links.confirm(req.params.token, req.body),
-    });
-  }),
-);
-
 module.exports = router;

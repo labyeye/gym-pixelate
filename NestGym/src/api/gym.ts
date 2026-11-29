@@ -65,6 +65,7 @@ export const gym = {
     ...resource('invoices'),
     pay: (id: string, b: any) => post(`/invoices/${id}/payments`, b),
     refund: (id: string, b: any) => post(`/invoices/${id}/refund`, b),
+    sendReceipt: (id: string) => post(`/invoices/${id}/send-receipt`, {}),
     cancel: (id: string) => post(`/invoices/${id}/cancel`),
   },
   classes: {

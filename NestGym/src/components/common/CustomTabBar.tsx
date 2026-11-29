@@ -86,7 +86,7 @@ export default function CustomTabBar({
           const label =
             typeof options.tabBarLabel === 'string'
               ? options.tabBarLabel
-              : options.title ?? route.name;
+              : (options.title ?? route.name);
           const onPress = () => {
             const event = navigation.emit({
               type: 'tabPress',

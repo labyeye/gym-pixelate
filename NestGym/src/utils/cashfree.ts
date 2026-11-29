@@ -18,13 +18,17 @@ export function payWithCashfree(o: {
       onError: (e: any) =>
         /cancel|dismiss/i.test(String(e?.getMessage?.() || e?.message || ''))
           ? resolve('cancelled')
-          : reject(new Error(e?.getMessage?.() || e?.message || 'Payment failed')),
+          : reject(
+              new Error(e?.getMessage?.() || e?.message || 'Payment failed'),
+            ),
     });
     try {
       const env =
         o.mode === 'sandbox' ? CFEnvironment.SANDBOX : CFEnvironment.PRODUCTION;
       const session = new CFSession(o.paymentSessionId, o.orderId, env);
-      CFPaymentGatewayService.doPayment(new CFDropCheckoutPayment(session, null, null));
+      CFPaymentGatewayService.doPayment(
+        new CFDropCheckoutPayment(session, null, null),
+      );
     } catch (e) {
       reject(e);
     }

@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { Alert, Linking, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
-import { Ban, PackageCheck, Paperclip, Plus, Trash2 } from 'lucide-react-native';
+import {
+  Ban,
+  PackageCheck,
+  Paperclip,
+  Plus,
+  Trash2,
+} from 'lucide-react-native';
 import { gym } from '../../api/gym';
 import { request } from '../../api/api';
 import { useDebounced, useFetch } from '../../hooks/useFetch';
@@ -22,8 +28,14 @@ import {
   Sheet,
   notify,
 } from '../../components/ui';
+import { showAlert } from '../../components/AppAlert';
 
-const line = () => ({ productId: '', quantity: '1', unitCost: '', gstPercent: '' });
+const line = () => ({
+  productId: '',
+  quantity: '1',
+  unitCost: '',
+  gstPercent: '',
+});
 const blank = {
   vendor: '',
   vendorPhone: '',
@@ -45,13 +57,21 @@ async function pickBill(): Promise<string> {
     name: a.fileName || `bill-${Date.now()}.jpg`,
     type: a.type || 'image/jpeg',
   } as any);
-  return (await request<{ url: string }>('/upload/bill', { method: 'POST', body: fd })).url;
+  return (
+    await request<{ url: string }>('/upload/bill', { method: 'POST', body: fd })
+  ).url;
 }
 
 const statusPill = (s: string) =>
   s === 'ordered' ? 'pending' : s === 'received' ? 'completed' : 'cancelled';
 
-export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite: boolean }) {
+export function PurchasesTab({
+  products,
+  canWrite,
+}: {
+  products: any[];
+  canWrite: boolean;
+}) {
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
   const [status, setStatus] = useState('');
@@ -63,11 +83,13 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
   const [busy, setBusy] = useState(false);
 
   const { data, loading, reload } = useFetch(
-    () => gym.purchases.list({ page, limit: 25, q: dq, status, vendor: vendorF }),
+    () =>
+      gym.purchases.list({ page, limit: 25, q: dq, status, vendor: vendorF }),
     [page, dq, status, vendorF],
   );
   const rows: any[] = data?.data || [];
-  const set = (k: string) => (v: string) => setF((x: any) => ({ ...x, [k]: v }));
+  const set = (k: string) => (v: string) =>
+    setF((x: any) => ({ ...x, [k]: v }));
   const setLine = (i: number, k: string, v: string) =>
     setLines(ls => ls.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
@@ -162,7 +184,11 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
         />
       )}
       {canWrite && (
-        <Btn label="New purchase" icon={<Plus color={C.white} />} onPress={() => setOpen(true)} />
+        <Btn
+          label="New purchase"
+          icon={<Plus color={C.white} />}
+          onPress={() => setOpen(true)}
+        />
       )}
       <View style={{ height: 12 }} />
 
@@ -185,15 +211,29 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
               {fmtDate(p.createdAt)} · Bill {p.billNumber || '—'}
             </Text>
             <Text style={S.label} numberOfLines={2}>
-              {(p.items || []).map((i: any) => `${i.name} ×${i.quantity}`).join(', ')}
+              {(p.items || [])
+                .map((i: any) => `${i.name} ×${i.quantity}`)
+                .join(', ')}
             </Text>
             <View style={[S.rowBetween, { marginTop: 6 }]}>
               <Text style={S.body}>{inr(p.total, 2)}</Text>
               <Text style={S.label}>Paid {inr(p.paidAmount, 2)}</Text>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginTop: 10,
+              }}
+            >
               {!!p.billFile && (
-                <Btn small light label="View bill" onPress={() => Linking.openURL(p.billFile)} />
+                <Btn
+                  small
+                  light
+                  label="View bill"
+                  onPress={() => Linking.openURL(p.billFile)}
+                />
               )}
               <Btn
                 small
@@ -208,7 +248,12 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
                     small
                     label="Receive"
                     icon={<PackageCheck color={C.white} />}
-                    onPress={() => act(() => gym.purchases.receive(p._id), 'Received — stock added')}
+                    onPress={() =>
+                      act(
+                        () => gym.purchases.receive(p._id),
+                        'Received — stock added',
+                      )
+                    }
                   />
                   <Btn
                     small
@@ -216,12 +261,16 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
                     label="Cancel"
                     icon={<Ban color={C.white} />}
                     onPress={() =>
-                      Alert.alert(`Cancel ${p.poNumber}?`, undefined, [
+                      showAlert(`Cancel ${p.poNumber}?`, undefined, [
                         { text: 'Keep' },
                         {
                           text: 'Cancel order',
                           style: 'destructive',
-                          onPress: () => act(() => gym.purchases.cancel(p._id), 'Order cancelled'),
+                          onPress: () =>
+                            act(
+                              () => gym.purchases.cancel(p._id),
+                              'Order cancelled',
+                            ),
                         },
                       ])
                     }
@@ -248,10 +297,29 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
           />
         }
       >
-        <Input label="Vendor" required value={f.vendor} onChangeText={set('vendor')} />
-        <Input label="Vendor phone" keyboardType="phone-pad" value={f.vendorPhone} onChangeText={set('vendorPhone')} />
-        <Input label="Bill number" value={f.billNumber} onChangeText={set('billNumber')} />
-        <Input label="Bill date" placeholder="YYYY-MM-DD" value={f.billDate} onChangeText={set('billDate')} />
+        <Input
+          label="Vendor"
+          required
+          value={f.vendor}
+          onChangeText={set('vendor')}
+        />
+        <Input
+          label="Vendor phone"
+          keyboardType="phone-pad"
+          value={f.vendorPhone}
+          onChangeText={set('vendorPhone')}
+        />
+        <Input
+          label="Bill number"
+          value={f.billNumber}
+          onChangeText={set('billNumber')}
+        />
+        <Input
+          label="Bill date"
+          placeholder="YYYY-MM-DD"
+          value={f.billDate}
+          onChangeText={set('billDate')}
+        />
         <Btn
           light
           label={f.billFile ? 'Bill attached — replace' : 'Upload bill photo'}
@@ -278,7 +346,8 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
                           ...x,
                           productId: v,
                           unitCost: x.unitCost || String(p?.costPrice || ''),
-                          gstPercent: x.gstPercent || String(p?.gstPercent ?? ''),
+                          gstPercent:
+                            x.gstPercent || String(p?.gstPercent ?? ''),
                         }
                       : x,
                   ),
@@ -287,13 +356,28 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
             />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}>
-                <Input label="Qty" keyboardType="numeric" value={l.quantity} onChangeText={v => setLine(i, 'quantity', v)} />
+                <Input
+                  label="Qty"
+                  keyboardType="numeric"
+                  value={l.quantity}
+                  onChangeText={v => setLine(i, 'quantity', v)}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Input label="Unit cost" keyboardType="numeric" value={l.unitCost} onChangeText={v => setLine(i, 'unitCost', v)} />
+                <Input
+                  label="Unit cost"
+                  keyboardType="numeric"
+                  value={l.unitCost}
+                  onChangeText={v => setLine(i, 'unitCost', v)}
+                />
               </View>
               <View style={{ flex: 1 }}>
-                <Input label="GST %" keyboardType="numeric" value={l.gstPercent} onChangeText={v => setLine(i, 'gstPercent', v)} />
+                <Input
+                  label="GST %"
+                  keyboardType="numeric"
+                  value={l.gstPercent}
+                  onChangeText={v => setLine(i, 'gstPercent', v)}
+                />
               </View>
             </View>
             {lines.length > 1 && (
@@ -308,7 +392,12 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
           </View>
         ))}
         <View style={{ height: 8 }} />
-        <Btn light label="Add product" icon={<Plus color={C.black} />} onPress={() => setLines(ls => [...ls, line()])} />
+        <Btn
+          light
+          label="Add product"
+          icon={<Plus color={C.black} />}
+          onPress={() => setLines(ls => [...ls, line()])}
+        />
         <Input
           label="Paid to vendor (₹)"
           keyboardType="numeric"
@@ -316,7 +405,12 @@ export function PurchasesTab({ products, canWrite }: { products: any[]; canWrite
           onChangeText={set('paidAmount')}
           hint="Booked as an expense when received"
         />
-        <Input label="Notes" multiline value={f.notes} onChangeText={set('notes')} />
+        <Input
+          label="Notes"
+          multiline
+          value={f.notes}
+          onChangeText={set('notes')}
+        />
       </Sheet>
     </>
   );
@@ -333,7 +427,8 @@ export function SalesTab() {
     [page, dq, from, to],
   );
   const rows: any[] = data?.data || [];
-  const prodLines = (v: any) => (v.items || []).filter((i: any) => i.kind === 'product');
+  const prodLines = (v: any) =>
+    (v.items || []).filter((i: any) => i.kind === 'product');
   return (
     <>
       <SearchBox
@@ -346,10 +441,26 @@ export function SalesTab() {
       />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Input label="From" placeholder="YYYY-MM-DD" value={from} onChangeText={v => { setFrom(v); setPage(1); }} />
+          <Input
+            label="From"
+            placeholder="YYYY-MM-DD"
+            value={from}
+            onChangeText={v => {
+              setFrom(v);
+              setPage(1);
+            }}
+          />
         </View>
         <View style={{ flex: 1 }}>
-          <Input label="To" placeholder="YYYY-MM-DD" value={to} onChangeText={v => { setTo(v); setPage(1); }} />
+          <Input
+            label="To"
+            placeholder="YYYY-MM-DD"
+            value={to}
+            onChangeText={v => {
+              setTo(v);
+              setPage(1);
+            }}
+          />
         </View>
       </View>
       {loading && !data ? (
@@ -365,7 +476,14 @@ export function SalesTab() {
             </View>
             <Text style={S.label}>{fmtDateTime(v.issuedAt)}</Text>
             {v.memberId ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 6 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  marginVertical: 6,
+                }}
+              >
                 <Thumb uri={v.memberId.photo} name={v.memberId.name} />
                 <Text style={S.label}>{v.memberId.memberCode}</Text>
               </View>
@@ -373,7 +491,9 @@ export function SalesTab() {
               <Text style={[S.label, { marginVertical: 4 }]}>Walk-in</Text>
             )}
             <Text style={S.body}>
-              {prodLines(v).map((l: any) => `${l.description} ×${l.quantity}`).join(', ')}
+              {prodLines(v)
+                .map((l: any) => `${l.description} ×${l.quantity}`)
+                .join(', ')}
             </Text>
             <View style={[S.rowBetween, { marginTop: 6 }]}>
               <Text style={S.body}>{inr(v.totalAmount, 2)}</Text>

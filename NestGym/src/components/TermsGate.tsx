@@ -28,22 +28,67 @@ export default function TermsGate({ onAccepted }: { onAccepted: () => void }) {
   };
 
   return (
-    <Modal visible={open} transparent animationType="fade" onRequestClose={() => {}}>
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 }}>
-        <View style={{ backgroundColor: '#fff', borderWidth: 2, borderColor: '#000', padding: 20 }}>
-          <Text style={{ fontFamily: FONT.bold, fontSize: 20, color: '#000' }}>Terms & Privacy Policy</Text>
-          <Text style={{ marginTop: 10, fontSize: 14, lineHeight: 20, color: '#000' }}>
-            To keep using NestGym, please accept the updated Terms of Service and Privacy Policy.
+    <Modal
+      visible={open}
+      transparent
+      animationType="fade"
+      onRequestClose={() => {}}
+    >
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: 'rgba(0,0,0,0.55)',
+          justifyContent: 'center',
+          padding: 20,
+        }}
+      >
+        <View
+          style={{
+            backgroundColor: '#fff',
+            borderWidth: 2,
+            borderColor: '#000',
+            padding: 20,
+          }}
+        >
+          <Text style={{ fontFamily: FONT.bold, fontSize: 20, color: '#000' }}>
+            Terms & Privacy Policy
+          </Text>
+          <Text
+            style={{
+              marginTop: 10,
+              fontSize: 14,
+              lineHeight: 20,
+              color: '#000',
+            }}
+          >
+            To keep using NestGym, please accept the updated Terms of Service
+            and Privacy Policy.
           </Text>
           <View style={{ flexDirection: 'row', gap: 18, marginTop: 12 }}>
-            <TouchableOpacity onPress={() => Linking.openURL(`${SITE}/terms-of-service.html`)}>
-              <Text style={{ color: C.primary, textDecorationLine: 'underline' }}>Terms of Service</Text>
+            <TouchableOpacity
+              onPress={() => Linking.openURL(`${SITE}/terms-of-service.html`)}
+            >
+              <Text
+                style={{ color: C.primary, textDecorationLine: 'underline' }}
+              >
+                Terms of Service
+              </Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => Linking.openURL(`${SITE}/privacy-policy.html#nestgym`)}>
-              <Text style={{ color: C.primary, textDecorationLine: 'underline' }}>Privacy Policy</Text>
+            <TouchableOpacity
+              onPress={() =>
+                Linking.openURL(`${SITE}/privacy-policy.html#nestgym`)
+              }
+            >
+              <Text
+                style={{ color: C.primary, textDecorationLine: 'underline' }}
+              >
+                Privacy Policy
+              </Text>
             </TouchableOpacity>
           </View>
-          {!!err && <Text style={{ color: '#b91c1c', marginTop: 10 }}>{err}</Text>}
+          {!!err && (
+            <Text style={{ color: '#b91c1c', marginTop: 10 }}>{err}</Text>
+          )}
           <View style={{ marginTop: 16 }}>
             <Btn label="I accept" onPress={accept} busy={busy} />
           </View>

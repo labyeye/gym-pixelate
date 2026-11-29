@@ -531,6 +531,8 @@ async function sellMembership({
       require("./wallet")
         .rewardReferral(tenantId, member)
         .catch((e) => console.error("[referral]", e.message));
+    // WhatsApp "membership confirmed / renewed" (never blocks the sale)
+    require("./memberEvents").membershipSold(tenantId, membership._id);
     return { invoice, membership };
   } catch (e) {
     // don't leave a bill for a membership that was never created
@@ -562,6 +564,7 @@ async function endFreeze(m, now = new Date()) {
   m.endDate = addDays(m.endDate, -unused);
   m.status = m.endDate < now ? "expired" : "active";
   await m.save();
+  require("./memberEvents").membershipResumed(m.tenantId, m);
   return m;
 }
 

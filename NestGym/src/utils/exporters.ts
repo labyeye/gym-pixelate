@@ -13,7 +13,7 @@ const esc = (v: unknown) =>
   text(v).replace(
     /[&<>"]/g,
     c =>
-      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string),
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string,
   );
 
 /** CSV opens in Excel; handed to the phone's share sheet (save to Drive, send on WhatsApp, open in Excel...). */

@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetchAll";
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -148,15 +149,19 @@ export default function WorkoutDietPage() {
     );
   const { data, isLoading } = useQuery({
     queryKey: ["plans-" + tab, view],
-    queryFn: () =>
-      api.list({
-        limit: 100,
-        ...(view === "templates"
-          ? { isTemplate: "true" }
-          : view === "assigned"
-            ? { isTemplate: "false" }
-            : {}),
-      }),
+    // every plan (filtered on screen, and exported in full), not just the first 100
+    queryFn: async () => ({
+      data: await fetchAllPages((pg) =>
+        api.list({
+          ...pg,
+          ...(view === "templates"
+            ? { isTemplate: "true" }
+            : view === "assigned"
+              ? { isTemplate: "false" }
+              : {}),
+        }),
+      ),
+    }),
   });
   const [q, setQ] = useState("");
   const [goalF, setGoalF] = useState("");
@@ -420,7 +425,11 @@ export default function WorkoutDietPage() {
             }}
             onImportRow={can("WorkoutPlans", "create") ? importRow : undefined}
             onImported={refresh}
-            add={can("WorkoutPlans", "create") ? { label: `New ${tab} plan`, onClick: () => openNew() } : undefined}
+            add={
+              can("WorkoutPlans", "create")
+                ? { label: `New ${tab} plan`, onClick: () => openNew() }
+                : undefined
+            }
           />
         </div>
       </div>

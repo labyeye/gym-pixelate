@@ -41,10 +41,19 @@ export interface AskOpts {
   cancelText?: string;
   tone?: "danger" | "primary"; // danger = red confirm button (deletes)
 }
+export interface PromptOpts extends AskOpts {
+  label?: string;
+  placeholder?: string;
+  defaultValue?: string;
+  type?: "text" | "number" | "password";
+  /** OK stays disabled until something is typed (default true) */
+  required?: boolean;
+}
 interface Ask extends AskOpts {
   variant?: NotifVariant;
   info?: boolean; // message-only: a single OK button
-  resolve: (ok: boolean) => void;
+  input?: PromptOpts; // text box inside the modal (replaces window.prompt)
+  resolve: (ok: boolean, value?: string) => void;
 }
 const AskContext = createContext<{
   confirm: (o: AskOpts) => Promise<boolean>;
@@ -53,6 +62,8 @@ const AskContext = createContext<{
     message?: string,
     variant?: NotifVariant,
   ) => Promise<void>;
+  /** In-app window.prompt: resolves the typed text, or null on Cancel / Esc. */
+  prompt: (o: PromptOpts) => Promise<string | null>;
 } | null>(null);
 
 /** Modal dialogs: `await confirm({title, message, tone})` -> true/false, `await message(title, text, "error")` -> OK. */
@@ -67,6 +78,9 @@ function AskModal({ ask }: { ask: Ask }) {
   const cfg =
     CONFIG[ask.variant || (ask.tone === "danger" ? "warning" : "info")];
   const Icon = cfg.icon;
+  const [val, setVal] = useState(ask.input?.defaultValue ?? "");
+  const needVal = !!ask.input && ask.input.required !== false && !val.trim();
+  const ok = () => !needVal && ask.resolve(true, ask.input ? val : undefined);
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === "Escape" && ask.resolve(false);
     window.addEventListener("keydown", h);
@@ -94,10 +108,28 @@ function AskModal({ ask }: { ask: Ask }) {
             )}
           </div>
         </div>
+        {ask.input && (
+          <div className="px-5 pb-4 -mt-1">
+            {ask.input.label && (
+              <label className="block text-xs font-bold uppercase tracking-wider mb-1">
+                {ask.input.label}
+              </label>
+            )}
+            <input
+              autoFocus
+              type={ask.input.type || "text"}
+              value={val}
+              placeholder={ask.input.placeholder}
+              onChange={(e) => setVal(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && ok()}
+              className="w-full border-2 border-black px-3 py-2.5 text-sm font-medium outline-none focus:shadow-[3px_3px_0_#024BAB]"
+            />
+          </div>
+        )}
         <div className="flex justify-end gap-2 px-5 py-3 border-t-2 border-black bg-gray-50">
           {!ask.info && (
             <button
-              autoFocus
+              autoFocus={!ask.input}
               className="border-2 border-black px-4 py-2 text-sm font-bold bg-white hover:bg-gray-100"
               onClick={() => ask.resolve(false)}
             >
@@ -106,13 +138,14 @@ function AskModal({ ask }: { ask: Ask }) {
           )}
           <button
             autoFocus={ask.info}
+            disabled={needVal}
             className={cn(
-              "border-2 border-black px-4 py-2 text-sm font-bold text-white",
+              "border-2 border-black px-4 py-2 text-sm font-bold text-white disabled:opacity-40",
               ask.tone === "danger"
                 ? "bg-red-600 hover:bg-red-700"
                 : "bg-[#024BAB] hover:bg-[#033d8c]",
             )}
-            onClick={() => ask.resolve(true)}
+            onClick={ok}
           >
             {ask.confirmText || (ask.info ? "OK" : "Confirm")}
           </button>
@@ -262,6 +295,14 @@ export function NotificationProvider({
       new Promise<boolean>((resolve) =>
         setAsk({ ...o, resolve: (ok) => (setAsk(null), resolve(ok)) }),
       ),
+    prompt: (o: PromptOpts) =>
+      new Promise<string | null>((resolve) =>
+        setAsk({
+          ...o,
+          input: o,
+          resolve: (ok, value) => (setAsk(null), resolve(ok ? (value ?? "") : null)),
+        }),
+      ),
     message: (
       title: string,
       message?: string,
@@ -315,7 +356,7 @@ export function NotificationProvider({
     <NotificationContext.Provider value={ctx}>
       <AskContext.Provider value={askCtx}>
         {children}
-        {ask && createPortal(<AskModal ask={ask} />, document.body)}
+        {ask && createPortal(<AskModal key={ask.title + (ask.input ? 1 : 0)} ask={ask} />, document.body)}
         {createPortal(
           <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 items-end">
             {items.map((item) => (
