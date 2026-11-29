@@ -52,7 +52,14 @@ const backendUrl = () =>
  * Create a Cashfree order. `customer` = { id, name, email, phone }. Returns what the checkout needs.
  * Cashfree wants a 10-digit phone, so anything else falls back to a placeholder (the customer still pays normally).
  */
-async function createOrder({ amount, receipt, notes = {}, customer = {} }) {
+async function createOrder({
+  amount,
+  receipt,
+  notes = {},
+  customer = {},
+  splits, // Easy Split: [{ vendor_id, percentage }] -> money settles to that vendor (the gym / academy)
+  notifyUrl,
+}) {
   const orderId =
     receipt || `cf_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`;
   const phone = String(customer.phone || "")
@@ -71,7 +78,10 @@ async function createOrder({ amount, receipt, notes = {}, customer = {} }) {
       customer_email: customer.email || undefined,
       customer_phone: phone.length === 10 ? phone : "9999999999",
     },
-    order_meta: { notify_url: `${backendUrl()}/api/webhooks/cashfree-billing` },
+    order_meta: {
+      notify_url: notifyUrl || `${backendUrl()}/api/webhooks/cashfree-billing`,
+    },
+    ...(splits && { order_splits: splits }),
     order_tags: Object.fromEntries(
       Object.entries(notes).map(([k, v]) => [k, String(v).slice(0, 255)]),
     ),
@@ -127,4 +137,20 @@ function verifyWebhook(rawBody, signature, timestamp) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-module.exports = { createOrder, verifyOrder, refund, verifyWebhook };
+/* Easy Split vendors: the gym / academy that member fees settle to. Needs Easy Split enabled on our account. */
+const createVendor = (v) => cf("POST", "/easy-split/vendors", v);
+const updateVendor = (id, v) =>
+  cf("PATCH", `/easy-split/vendors/${encodeURIComponent(id)}`, v);
+const getVendor = (id) =>
+  cf("GET", `/easy-split/vendors/${encodeURIComponent(id)}`);
+
+module.exports = {
+  createOrder,
+  verifyOrder,
+  refund,
+  verifyWebhook,
+  createVendor,
+  updateVendor,
+  getVendor,
+  backendUrl,
+};

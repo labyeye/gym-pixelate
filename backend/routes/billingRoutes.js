@@ -576,13 +576,11 @@ router.post(
       });
     } catch (e) {
       console.error("Cashfree create-order error:", e.message);
-      return res
-        .status(400)
-        .json({
-          success: false,
-          message: "Failed to create order",
-          error: e.message,
-        });
+      return res.status(400).json({
+        success: false,
+        message: "Failed to create order",
+        error: e.message,
+      });
     }
     await Subscription.findOneAndUpdate(
       { tenant: req.user.tenantId },

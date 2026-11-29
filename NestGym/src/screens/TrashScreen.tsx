@@ -5,7 +5,15 @@ import { request } from '../api/api';
 import { useFetch } from '../hooks/useFetch';
 import { fmtDate } from '../utils/format';
 import { Avatar } from '../components/PhotoPicker';
-import { Btn, Empty, Loader, Pill, Screen, Tabs, notify } from '../components/ui';
+import {
+  Btn,
+  Empty,
+  Loader,
+  Pill,
+  Screen,
+  Tabs,
+  notify,
+} from '../components/ui';
 import { confirmAsync } from '../components/AppAlert';
 import CompactRow, { TableFoot, TableHead } from '../components/DetailsReveal';
 
@@ -15,7 +23,11 @@ const KINDS = [
   { id: 'plans', label: 'Plans' },
   { id: 'products', label: 'Products' },
 ];
-const NOUN: Record<string, string> = { members: 'Member', plans: 'Plan', products: 'Product' };
+const NOUN: Record<string, string> = {
+  members: 'Member',
+  plans: 'Plan',
+  products: 'Product',
+};
 
 /** Recycle bin (same as web Settings > Recycle bin): soft-deleted members, plans and products, with Restore. */
 export default function TrashScreen() {
@@ -47,9 +59,15 @@ export default function TrashScreen() {
   };
 
   return (
-    <Screen title="Recycle Bin" back refreshing={loading && !!data} onRefresh={reload}>
+    <Screen
+      title="Recycle Bin"
+      back
+      refreshing={loading && !!data}
+      onRefresh={reload}
+    >
       <Text style={{ fontSize: 12, color: '#475569', marginBottom: 8 }}>
-        Deleted members, plans and products stay here so you can bring them back.
+        Deleted members, plans and products stay here so you can bring them
+        back.
       </Text>
       <Tabs value={kind} onChange={setKind} tabs={KINDS} />
       {loading && !data ? (

@@ -26,4 +26,40 @@ router.get(
     res.json({ success: true, data });
   }),
 );
+router.post(
+  "/:token/utr",
+  asyncHandler(async (req, res) => {
+    res.json({
+      success: true,
+      data: await links.claimLink(req.params.token, req.body?.utr),
+    });
+  }),
+);
+// Online (Cashfree, settles to the gym's bank): start, then confirm when the checkout closes.
+const fee = require("../utils/feeCollect");
+const loadOpen = async (token) => {
+  const link = await require("../models/PaymentLink").findOne({
+    token: String(token),
+  });
+  if (!link || String(token).length < 20)
+    throw fail(404, "Payment link not found");
+  if (link.status === "expired" || link.expiresAt < new Date())
+    throw fail(410, "This payment link has expired");
+  return link;
+};
+router.post(
+  "/:token/online",
+  asyncHandler(async (req, res) => {
+    const link = await loadOpen(req.params.token);
+    res.json({ success: true, data: await fee.startLinkPayment(link) });
+  }),
+);
+router.post(
+  "/:token/online/verify",
+  asyncHandler(async (req, res) => {
+    const link = await loadOpen(req.params.token).catch(() => null);
+    if (!link?.orderId) throw fail(400, "No online payment was started");
+    res.json({ success: true, data: await fee.settleOrder(link.orderId) });
+  }),
+);
 module.exports = router;

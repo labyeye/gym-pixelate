@@ -29,9 +29,10 @@ const sanitizeModules = (m) =>
     ]),
   );
 
-
 // Old gateway fields (removed from the schema) can still sit in Mongo: never send them out.
-const LEGACY = /^(razorpay|cashfree|phonepe|payu|paymentGateway|gatewaySandbox)/;
+// settlement is only written by utils/feeCollect.js (POST /settings/settlement), never by PUT /settings.
+const LEGACY =
+  /^(razorpay|cashfree|phonepe|payu|paymentGateway|gatewaySandbox|settlement)/;
 const safe = (doc) => {
   const o = doc.toObject ? doc.toObject() : { ...doc };
   for (const k of Object.keys(o)) if (LEGACY.test(k)) delete o[k];
@@ -121,7 +122,10 @@ const updateSettings = asyncHandler(async (req, res) => {
   for (const k of Object.keys(body)) if (LEGACY.test(k)) delete body[k];
   if (body.upiId != null) {
     body.upiId = String(body.upiId).trim();
-    if (body.upiId && !/^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/.test(body.upiId)) {
+    if (
+      body.upiId &&
+      !/^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/.test(body.upiId)
+    ) {
       res.status(400);
       throw new Error("Enter a valid UPI ID, like gymname@okaxis");
     }

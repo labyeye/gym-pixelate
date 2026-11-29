@@ -38,7 +38,9 @@ export default function ExportSheet({
   };
   const cols = (spec?.cols || []).filter(c => !hidden.includes(c.header));
   const toggle = (h: string) =>
-    saveHidden(hidden.includes(h) ? hidden.filter(x => x !== h) : [...hidden, h]);
+    saveHidden(
+      hidden.includes(h) ? hidden.filter(x => x !== h) : [...hidden, h],
+    );
 
   const run = async (kind: 'excel' | 'pdf') => {
     if (!spec) return;
@@ -51,11 +53,7 @@ export default function ExportSheet({
           'Nothing to export',
           'There are no rows for the current filters.',
         );
-      await (kind === 'excel' ? exportExcel : exportPdf)(
-        spec.name,
-        cols,
-        rows,
-      );
+      await (kind === 'excel' ? exportExcel : exportPdf)(spec.name, cols, rows);
       onClose();
     } catch (e: any) {
       if (e?.message && !/cancel|dismiss/i.test(e.message))

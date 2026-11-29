@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
-import {
-  ActionSheetIOS,
-  Image,
-  Platform,
-  Text,
-  View,
-} from 'react-native';
+import { ActionSheetIOS, Image, Platform, Text, View } from 'react-native';
 import {
   launchCamera,
   launchImageLibrary,

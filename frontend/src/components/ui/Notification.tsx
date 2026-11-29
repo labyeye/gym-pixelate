@@ -300,7 +300,10 @@ export function NotificationProvider({
         setAsk({
           ...o,
           input: o,
-          resolve: (ok, value) => (setAsk(null), resolve(ok ? (value ?? "") : null)),
+          resolve: (ok, value) => (
+            setAsk(null),
+            resolve(ok ? (value ?? "") : null)
+          ),
         }),
       ),
     message: (
@@ -356,7 +359,11 @@ export function NotificationProvider({
     <NotificationContext.Provider value={ctx}>
       <AskContext.Provider value={askCtx}>
         {children}
-        {ask && createPortal(<AskModal key={ask.title + (ask.input ? 1 : 0)} ask={ask} />, document.body)}
+        {ask &&
+          createPortal(
+            <AskModal key={ask.title + (ask.input ? 1 : 0)} ask={ask} />,
+            document.body,
+          )}
         {createPortal(
           <div className="fixed bottom-5 right-5 z-[9999] flex flex-col gap-2.5 items-end">
             {items.map((item) => (

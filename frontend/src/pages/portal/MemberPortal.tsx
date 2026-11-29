@@ -153,7 +153,10 @@ export default function MemberPortal() {
   const payOnline = async (invoice: any) => {
     try {
       setPaying(invoice._id);
-      setUpi((await get(`/invoices/${invoice._id}/pay`)).data);
+      const d = (await get(`/invoices/${invoice._id}/pay`)).data;
+      // online (Cashfree) runs on the public pay page; otherwise UPI QR here
+      if (d.payUrl) return void (window.location.href = d.payUrl);
+      setUpi({ ...d, invoiceId: invoice._id });
     } catch (e: any) {
       notify.error("Could not start payment", e.message);
     } finally {
@@ -189,6 +192,7 @@ export default function MemberPortal() {
       if (r.upiUri)
         setUpi({
           upiUri: r.upiUri,
+          invoiceId: r.invoice._id,
           upiId: o?.gym?.upiId,
           amount: r.invoice.totalAmount,
           invoiceNumber: r.invoice.invoiceNumber,
@@ -748,11 +752,21 @@ export default function MemberPortal() {
       <Modal
         open={!!upi}
         title={upi ? `Pay ${inr(upi.amount)}` : ""}
-        subtitle={upi?.invoiceNumber ? `Invoice ${upi.invoiceNumber}` : undefined}
+        subtitle={
+          upi?.invoiceNumber ? `Invoice ${upi.invoiceNumber}` : undefined
+        }
         onClose={() => setUpi(null)}
       >
         {upi && (
-          <UpiPay uri={upi.upiUri} upiId={upi.upiId} gymName={o?.gym?.name} />
+          <UpiPay
+            uri={upi.upiUri}
+            upiId={upi.upiId}
+            gymName={o?.gym?.name}
+            onUtr={async (utr) => {
+              await post(`/invoices/${upi.invoiceId}/utr`, { utr });
+              refresh();
+            }}
+          />
         )}
       </Modal>
       <Modal

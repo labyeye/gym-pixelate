@@ -112,7 +112,10 @@ export default function MembershipsPage() {
                 )
               }
               cols={[
-                { header: "Member ID", value: (m: any) => m.memberId?.memberCode },
+                {
+                  header: "Member ID",
+                  value: (m: any) => m.memberId?.memberCode,
+                },
                 { header: "Member", value: (m: any) => m.memberId?.name },
                 { header: "Phone", value: (m: any) => m.memberId?.phone },
                 { header: "Plan", value: (m: any) => m.planName },

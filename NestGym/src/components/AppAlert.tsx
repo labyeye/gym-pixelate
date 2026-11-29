@@ -10,7 +10,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react-native';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Info,
+  XCircle,
+} from 'lucide-react-native';
 import { C, FONT } from '../theme';
 
 /*
@@ -50,8 +55,18 @@ let nextId = 0;
 function guessVariant(title: string, buttons: AlertButton[]): Variant {
   if (buttons.some(b => b.style === 'destructive')) return 'warning';
   const t = title.toLowerCase();
-  if (/(fail|error|couldn|could not|can't|cannot|invalid|wrong|denied|not )/.test(t)) return 'error';
-  if (/(saved|done|sent|success|added|updated|deleted|restored|copied|welcome)/.test(t)) return 'success';
+  if (
+    /(fail|error|couldn|could not|can't|cannot|invalid|wrong|denied|not )/.test(
+      t,
+    )
+  )
+    return 'error';
+  if (
+    /(saved|done|sent|success|added|updated|deleted|restored|copied|welcome)/.test(
+      t,
+    )
+  )
+    return 'success';
   return 'info';
 }
 
@@ -88,7 +103,11 @@ export function confirmAsync(o: {
       o.title,
       o.message,
       [
-        { text: o.cancelText || 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+        {
+          text: o.cancelText || 'Cancel',
+          style: 'cancel',
+          onPress: () => resolve(false),
+        },
         {
           text: o.confirmText || 'Confirm',
           style: o.tone === 'danger' ? 'destructive' : 'default',
@@ -160,20 +179,38 @@ export function AlertHost() {
   );
   const stack = btns.length > 2;
   return (
-    <Modal transparent visible animationType="fade" onRequestClose={dismiss} statusBarTranslucent>
+    <Modal
+      transparent
+      visible
+      animationType="fade"
+      onRequestClose={dismiss}
+      statusBarTranslucent
+    >
       <Pressable style={s.overlay} onPress={dismiss}>
         <Animated.View
           style={[
             s.card,
             {
               opacity: anim,
-              transform: [{ scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }],
+              transform: [
+                {
+                  scale: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.92, 1],
+                  }),
+                },
+              ],
             },
           ]}
         >
           <Pressable>
             <View style={s.body}>
-              <View style={[s.iconWrap, { backgroundColor: v.bg, borderColor: v.color }]}>
+              <View
+                style={[
+                  s.iconWrap,
+                  { backgroundColor: v.bg, borderColor: v.color },
+                ]}
+              >
                 <v.Icon size={22} color={v.color} />
               </View>
               <View style={{ flex: 1 }}>
@@ -183,7 +220,8 @@ export function AlertHost() {
             </View>
             <View style={[s.footer, stack && { flexDirection: 'column' }]}>
               {btns.map((b, i) => {
-                const primary = !stack && i === btns.length - 1 && b.style !== 'cancel';
+                const primary =
+                  !stack && i === btns.length - 1 && b.style !== 'cancel';
                 const danger = b.style === 'destructive';
                 return (
                   <TouchableOpacity
@@ -196,15 +234,20 @@ export function AlertHost() {
                       danger
                         ? { backgroundColor: '#DC2626' }
                         : primary || (stack && b.style !== 'cancel')
-                        ? { backgroundColor: C.primary }
-                        : { backgroundColor: C.white },
+                          ? { backgroundColor: C.primary }
+                          : { backgroundColor: C.white },
                     ]}
                     accessibilityRole="button"
                   >
                     <Text
                       style={[
                         s.btnText,
-                        { color: danger || primary || (stack && b.style !== 'cancel') ? C.white : C.black },
+                        {
+                          color:
+                            danger || primary || (stack && b.style !== 'cancel')
+                              ? C.white
+                              : C.black,
+                        },
                       ]}
                     >
                       {b.text || 'OK'}

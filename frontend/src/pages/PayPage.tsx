@@ -1,22 +1,40 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import {
-  CheckCircle2,
-  Dumbbell,
-  Loader2,
-  XCircle,
-} from "lucide-react";
+import { CheckCircle2, Dumbbell, Loader2, XCircle } from "lucide-react";
 import { request } from "@/services/api";
 import { fmtDate, inr } from "@/components/gym/kit";
 import UpiPay from "@/components/gym/UpiPay";
+import { payWithCashfree } from "@/lib/cashfree";
 
 // Public page behind the WhatsApp payment link: no login, the token in the URL is the credential.
+const post = (t: string, p: string) =>
+  request<any>(`/pay/${encodeURIComponent(t)}${p}`, { method: "POST" });
 const get = (t: string, p = "") =>
   request<any>(`/pay/${encodeURIComponent(t)}${p}`);
 export default function PayPage() {
   const { token = "" } = useParams();
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState("");
+  const [paying, setPaying] = useState(false);
+  // Online (Cashfree): checkout modal, then the server checks with Cashfree and books it.
+  const payOnline = async () => {
+    setErr("");
+    setPaying(true);
+    try {
+      const o = (await post(token, "/online")).data;
+      if ((await payWithCashfree(o)) === "cancelled") return;
+      const v = (await post(token, "/online/verify")).data;
+      if (v.status === "pending")
+        setErr(
+          "Payment is processing. This page updates once your bank confirms it.",
+        );
+      await load();
+    } catch (e: any) {
+      setErr(e.message);
+    } finally {
+      setPaying(false);
+    }
+  };
   const load = () =>
     get(token)
       .then((r) => setD(r.data))
@@ -55,8 +73,7 @@ export default function PayPage() {
       </div>,
     );
 
-  const settled =
-    d.status === "paid" || d.status === "settled";
+  const settled = d.status === "paid" || d.status === "settled";
   return shell(
     <>
       <p className="text-[10px] font-black uppercase tracking-widest text-black/50">
@@ -96,9 +113,44 @@ export default function PayPage() {
               Link valid till {fmtDate(d.expiresAt)}
             </p>
           </div>
+          {d.online && (
+            <div className="mb-5 space-y-2">
+              <button
+                onClick={payOnline}
+                disabled={paying}
+                className="nb-btn w-full bg-[#024BAB] text-white py-3 font-black uppercase flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {paying && <Loader2 className="w-4 h-4 animate-spin" />}
+                Pay {inr(d.amount, 2)} online
+              </button>
+              <p className="text-[11px] font-bold text-black/40 text-center">
+                UPI · cards · netbanking. Marked paid instantly.
+              </p>
+              {err && (
+                <p className="text-xs font-bold text-[#EF4444] text-center">
+                  {err}
+                </p>
+              )}
+              {d.upiUri && (
+                <p className="text-[10px] font-black uppercase tracking-widest text-black/40 text-center pt-3">
+                  or pay to the gym's UPI ID
+                </p>
+              )}
+            </div>
+          )}
           {d.upiUri ? (
-            <UpiPay uri={d.upiUri} upiId={d.upiId} gymName={d.gymName} />
-          ) : (
+            <UpiPay
+              uri={d.upiUri}
+              upiId={d.upiId}
+              gymName={d.gymName}
+              onUtr={(utr) =>
+                request<any>(`/pay/${encodeURIComponent(token)}/utr`, {
+                  method: "POST",
+                  body: JSON.stringify({ utr }),
+                })
+              }
+            />
+          ) : d.online ? null : (
             <p className="text-sm font-bold text-center">
               Please pay at the {d.gymName} front desk.
             </p>

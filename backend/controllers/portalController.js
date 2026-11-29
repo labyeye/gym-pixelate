@@ -619,23 +619,64 @@ const payInfo = asyncHandler(async (req, res) => {
     status: { $in: ["pending", "partial"] },
   });
   if (!inv) throw fail(404, "Nothing to pay on this invoice");
-  const upi = await links.upiOf(member.tenantId);
-  if (!upi)
-    throw fail(400, "Online payment is not set up for this gym. Please pay at the front desk.");
+  const [upi, online] = await Promise.all([
+    links.upiOf(member.tenantId),
+    require("../utils/feeCollect").onlineReady(member.tenantId),
+  ]);
+  if (!upi && !online)
+    throw fail(
+      400,
+      "Online payment is not set up for this gym. Please pay at the front desk.",
+    );
   const amount = r2(inv.totalAmount - inv.paidAmount);
+  // online: the member is sent to the public pay page, which runs the Cashfree checkout
+  const payUrl = online
+    ? links.linkUrl((await links.ensureLink(member.tenantId, inv)).token)
+    : null;
   res.json({
     success: true,
     data: {
-      upiId: upi.vpa,
-      payeeName: upi.name,
+      payUrl,
+      upiId: upi?.vpa || null,
+      payeeName: upi?.name || null,
       amount,
       invoiceNumber: inv.invoiceNumber,
-      upiUri: links.upiUri(upi, amount, `Invoice ${inv.invoiceNumber}`),
+      upiUri: upi
+        ? links.upiUri(upi, amount, `Invoice ${inv.invoiceNumber}`)
+        : null,
     },
   });
 });
 
+// Member paid by UPI and gives the UTR: booked at once (see paymentLinks.claimUpi).
+const claimUpi = asyncHandler(async (req, res) => {
+  const member = await mine(req);
+  const inv = await Invoice.findOne({
+    _id: req.params.id,
+    memberId: member._id,
+  });
+  if (!inv) throw fail(404, "Invoice not found");
+  const updated = await links.claimUpi(
+    member.tenantId,
+    inv._id,
+    req.body?.utr,
+    {
+      userId: req.user._id,
+    },
+  );
+  logActivity({
+    user: req.user,
+    action: "PAYMENT",
+    module: "Invoice",
+    description: `${member.name} paid by UPI on ${updated.invoiceNumber} (UTR ${String(req.body.utr).trim()})`,
+    targetId: updated._id,
+    ip: req.ip,
+  });
+  res.json({ success: true, data: updated });
+});
+
 module.exports = {
+  claimUpi,
   addFeedback,
   grantAccess,
   revokeAccess,

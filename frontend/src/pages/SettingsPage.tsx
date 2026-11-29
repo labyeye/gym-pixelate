@@ -57,6 +57,7 @@ import AttendanceProfileFields, {
 } from "@/components/attendance/AttendanceProfileFields";
 import TrashSettings from "@/components/settings/TrashSettings";
 import UpiSettings from "@/components/gym/UpiSettings";
+import SettlementPanel from "@/components/gym/SettlementPanel";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 
 const STAFF_ROLES = ["branch_manager", "receptionist", "trainer", "accountant"];
@@ -531,6 +532,7 @@ export default function SettingsPage() {
                     }
                   />
                 </div>
+                <SettlementPanel isOwner={isOwner} />
                 <UpiSettings profile={profile} setProfile={setProfile} />
                 {(
                   [

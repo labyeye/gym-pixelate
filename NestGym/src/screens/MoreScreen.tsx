@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ChevronRight, LogOut, Search, Star, User } from 'lucide-react-native';
 import { useAuth } from '../contexts/AuthContext';

@@ -4,7 +4,7 @@ const Member = require("../models/Member");
 const PaymentLink = require("../models/PaymentLink");
 const Setting = require("../models/Setting");
 const Tenant = require("../models/Tenant");
-const { fail, r2 } = require("./gym");
+const { fail, r2, recordPayment } = require("./gym");
 const { parsePhone } = require("./phone");
 
 /*
@@ -191,7 +191,11 @@ async function details(token) {
   let status = link.status;
   if (status === "pending" && (!inv || !isOwing(inv))) status = "settled"; // paid at the desk meanwhile
   const amount = inv ? balanceOf(inv) : 0;
+  const online =
+    status === "pending" &&
+    (await require("./feeCollect").onlineReady(link.tenantId));
   return {
+    online,
     upiId: upi?.vpa || null,
     upiUri:
       upi && status === "pending" && amount >= 1
@@ -208,7 +212,60 @@ async function details(token) {
   };
 }
 
+/**
+ * Member says "I paid by UPI" and gives the 12-digit UTR: the balance is booked right away (like a gateway),
+ * so the owner has nothing to approve. A UTR can be used once per gym. If the money never arrived the owner
+ * refunds that payment from the invoice (the note says it was member-reported).
+ * ponytail: trusts the member's UTR (a plain UPI ID has no bank API); real verification needs a gateway.
+ */
+async function claimUpi(tenantId, invoiceId, utr, { userId } = {}) {
+  utr = String(utr || "").replace(/\s/g, "");
+  if (!/^\d{12}$/.test(utr))
+    throw fail(
+      400,
+      "Enter the 12-digit UTR / UPI reference number from your payment app",
+    );
+  if (!(await upiOf(tenantId)))
+    throw fail(400, "UPI payments are not set up for this gym");
+  const inv = await Invoice.findOne({ _id: invoiceId, tenantId });
+  if (!inv) throw fail(404, "Invoice not found");
+  const key = `utr:${utr}`;
+  const used = await Invoice.findOne({
+    tenantId,
+    "payments.idempotencyKey": key,
+  }).select("_id");
+  if (used && String(used._id) !== String(inv._id))
+    throw fail(409, "This UTR was already used for another payment");
+  if (used) return inv; // same claim sent twice
+  if (!isOwing(inv)) throw fail(409, "Nothing is due on this invoice");
+  return recordPayment(tenantId, inv._id, {
+    amount: balanceOf(inv),
+    method: "upi",
+    reference: utr,
+    idempotencyKey: key,
+    userId,
+    note: "UPI paid, UTR given by member (auto-recorded). Refund it if the money did not reach you.",
+  });
+}
+
+/** Public pay link: same thing, the link token is the credential. */
+async function claimLink(token, utr) {
+  const link = await loadLink(token);
+  if (!link) throw fail(404, "Payment link not found");
+  if (link.status === "expired")
+    throw fail(410, "This payment link has expired");
+  const inv = await claimUpi(link.tenantId, link.invoiceId, utr);
+  if (!isOwing(inv) && link.status !== "paid") {
+    link.status = "paid";
+    link.paidAt = new Date();
+    await link.save();
+  }
+  return { status: isOwing(inv) ? "pending" : "paid" };
+}
+
 module.exports = {
+  claimUpi,
+  claimLink,
   ensureLink,
   shareMessage,
   sendDue,

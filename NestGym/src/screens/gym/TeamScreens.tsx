@@ -134,7 +134,8 @@ export function TrainersScreen() {
         },
         { header: 'Active PT packages', value: (t: any) => ptOf(t._id).length },
       ],
-      rows: () => fetchAllPages(pg => gym.users.list({ role: 'trainer', ...pg })),
+      rows: () =>
+        fetchAllPages(pg => gym.users.list({ role: 'trainer', ...pg })),
     });
   const cur = open ? trainers.find(t => t._id === open._id) || open : null;
 

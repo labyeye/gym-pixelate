@@ -178,10 +178,7 @@ export default function LoginScreen({ navigation }: any) {
       }
       setOtpSent(true);
     } catch (e: any) {
-      showAlert(
-        'Error',
-        e.message || 'Failed to send OTP. Please try again.',
-      );
+      showAlert('Error', e.message || 'Failed to send OTP. Please try again.');
     } finally {
       setOtpLoading(false);
     }

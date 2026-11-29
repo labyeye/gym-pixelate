@@ -96,9 +96,23 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: "",
       trim: true,
-      match: [/^$|^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/, "Enter a valid UPI ID, like gymname@okaxis"],
+      match: [
+        /^$|^[\w.-]{2,256}@[a-zA-Z][a-zA-Z0-9]{1,63}$/,
+        "Enter a valid UPI ID, like gymname@okaxis",
+      ],
     },
     upiName: { type: String, default: "", trim: true, maxlength: 60 },
+    // Cashfree Easy Split vendor the member payments settle to (utils/feeCollect.js). Only last 4 digits kept here.
+    settlement: {
+      vendorId: String,
+      status: String, // Cashfree vendor status: ACTIVE when payouts work
+      holder: String,
+      bankLast4: String,
+      ifsc: String,
+      panLast4: String,
+      remarks: String,
+      updatedAt: Date,
+    },
 
     permissions: {
       type: mongoose.Schema.Types.Mixed,

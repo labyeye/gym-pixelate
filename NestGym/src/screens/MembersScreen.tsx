@@ -1,11 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import {
-  Linking,
-  Share,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Linking, Share, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   ArrowUpDown,

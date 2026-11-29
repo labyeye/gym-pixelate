@@ -1462,11 +1462,43 @@ const ok = async (fn, user, req) => {
       },
     });
     const raw = await Setting.collection.findOne({ tenantId: A.tid });
-    assert.strictEqual(raw.razorpayKeySecretEnc, undefined, "legacy field not writable");
-    const pi = await ok(PORTAL.payInfo, u, { params: { id: String(mine._id) } });
+    assert.strictEqual(
+      raw.razorpayKeySecretEnc,
+      undefined,
+      "legacy field not writable",
+    );
+    const pi = await ok(PORTAL.payInfo, u, {
+      params: { id: String(mine._id) },
+    });
     assert.strictEqual(pi.data.amount, 1770);
     assert.ok(pi.data.upiUri.startsWith("upi://pay?pa=gym.a%40okaxis"));
     assert.ok(pi.data.upiUri.includes("am=1770.00"));
+
+    // member gives the UTR -> booked at once, once; UTR can't be reused on another invoice
+    const claim = (id, utr) =>
+      call(PORTAL.claimUpi, u, { params: { id: String(id) }, body: { utr } });
+    assert.strictEqual((await claim(mine._id, "12345")).code, 400, "bad UTR");
+    const c1 = await claim(mine._id, "412345678901");
+    assert.strictEqual(c1.code, 200, c1.message);
+    await claim(mine._id, "412345678901"); // double tap
+    const paidInv = await Invoice.findById(mine._id);
+    assert.strictEqual(paidInv.status, "paid");
+    assert.strictEqual(paidInv.paidAmount, 1770, "counted once");
+    assert.strictEqual(paidInv.payments[0].method, "upi");
+    assert.strictEqual(paidInv.payments[0].reference, "412345678901");
+    const other = await ok(MS.createMembership, A.owner, {
+      body: { memberId: m1._id, planId: A.monthly._id, payNow: 0 },
+    });
+    const otherInv = await Invoice.findOne({
+      memberId: m1._id,
+      status: "pending",
+    });
+    assert.ok(other && otherInv);
+    assert.strictEqual(
+      (await claim(otherInv._id, "412345678901")).code,
+      409,
+      "UTR reused",
+    );
     assert.strictEqual(
       (
         await call(
@@ -1503,7 +1535,10 @@ const ok = async (fn, user, req) => {
     const d = await L.details(link.token);
     assert.strictEqual(d.status, "pending");
     assert.strictEqual(d.amount, owed);
-    assert.ok(d.upiUri && d.upiUri.includes(`am=${owed.toFixed(2)}`), "UPI link carries what is owed");
+    assert.ok(
+      d.upiUri && d.upiUri.includes(`am=${owed.toFixed(2)}`),
+      "UPI link carries what is owed",
+    );
 
     // monthly WhatsApp send happens once per invoice per month (fetch is stubbed; no real network)
     process.env.WHATSAPP_PLATFORM_ACCESS_TOKEN = "t";
@@ -1538,7 +1573,11 @@ const ok = async (fn, user, req) => {
     // staff mark it paid at the desk once the UPI money lands; the link then settles
     const { recordPayment } = require("../utils/gym");
     await runWithTenant(A.tid, () =>
-      recordPayment(A.tid, inv._id, { amount: owed, method: "upi", reference: "UTR123" }),
+      recordPayment(A.tid, inv._id, {
+        amount: owed,
+        method: "upi",
+        reference: "UTR123",
+      }),
     );
     const after = await Invoice.findById(inv._id);
     assert.strictEqual(after.status, "paid");
@@ -1549,6 +1588,146 @@ const ok = async (fn, user, req) => {
       runWithTenant(A.tid, () => L.ensureLink(A.tid, after)),
       409,
     );
+  });
+
+  console.log("\nOnline fees via Cashfree Easy Split");
+  await test("owner bank details -> vendor; member pays online -> settles to the gym, booked once", async () => {
+    const crypto = require("crypto");
+    const fee = require("../utils/feeCollect");
+    const cf = require("../utils/cashfreeService");
+    const L = require("../utils/paymentLinks");
+    const real = { ...cf };
+    process.env.CASHFREE_SECRET_KEY = "cf-secret";
+    try {
+      // off by default: nothing online, no Cashfree calls
+      delete process.env.CASHFREE_SPLIT_ENABLED;
+      assert.strictEqual(await fee.onlineReady(A.tid), false);
+      await rejects(fee.saveSettlement(A.tid, {}), 400);
+
+      process.env.CASHFREE_SPLIT_ENABLED = "true";
+      process.env.PLATFORM_FEE_PERCENT = "1";
+      let sentVendor;
+      cf.createVendor = async (v) => (
+        (sentVendor = v),
+        { status: "IN_BANK_VALIDATION" }
+      );
+      cf.getVendor = async () => ({ status: "ACTIVE" });
+      const form = {
+        accountHolder: "Gym A Fitness",
+        email: "owner@gyma.test",
+        phone: "9876543210",
+        accountNumber: "123456789012",
+        ifsc: "sbin0001234",
+        pan: "abcde1234f",
+      };
+      await rejects(fee.saveSettlement(A.tid, { ...form, pan: "bad" }), 400);
+      const s1 = await fee.saveSettlement(A.tid, form);
+      assert.strictEqual(sentVendor.vendor_id, `gym_${A.tid}`);
+      assert.strictEqual(sentVendor.bank.ifsc, "SBIN0001234");
+      assert.strictEqual(s1.bankLast4, "9012");
+      const raw = await M("Setting").collection.findOne({ tenantId: A.tid });
+      assert.ok(
+        !JSON.stringify(raw).includes("123456789012"),
+        "full account number not stored",
+      );
+      assert.strictEqual(
+        await fee.onlineReady(A.tid),
+        false,
+        "not until Cashfree activates",
+      );
+      assert.strictEqual((await fee.getSettlement(A.tid)).status, "ACTIVE");
+      assert.strictEqual(await fee.onlineReady(A.tid), true);
+
+      // member side
+      const m = await mkMember(A, "Online Olga", "9555000001");
+      await ok(MS.createMembership, A.owner, {
+        body: { memberId: m._id, planId: A.monthly._id, payNow: 0 },
+      });
+      const inv = await Invoice.findOne({ memberId: m._id });
+      const link = await runWithTenant(A.tid, () => L.ensureLink(A.tid, inv));
+      assert.strictEqual((await L.details(link.token)).online, true);
+      let sentOrder;
+      cf.createOrder = async (o) => (
+        (sentOrder = o),
+        { orderId: o.receipt, paymentSessionId: "sess", mode: "sandbox" }
+      );
+      const o = await fee.startLinkPayment(link);
+      assert.deepStrictEqual(sentOrder.splits, [
+        { vendor_id: `gym_${A.tid}`, percentage: 99 },
+      ]);
+      assert.strictEqual(sentOrder.amount, inv.totalAmount);
+      assert.ok(sentOrder.notifyUrl.endsWith("/api/webhooks/cashfree-fees"));
+
+      cf.verifyOrder = async () => ({ paid: false });
+      assert.strictEqual(
+        (await fee.settleOrder(o.orderId)).status,
+        "pending",
+        "not paid yet",
+      );
+      cf.verifyOrder = async () => ({
+        paid: true,
+        paymentId: "cfp_1",
+        amount: inv.totalAmount,
+      });
+      assert.strictEqual((await fee.settleOrder(o.orderId)).status, "paid");
+      await fee.settleOrder(o.orderId); // webhook after the browser verify
+      const after = await Invoice.findById(inv._id);
+      assert.strictEqual(after.status, "paid");
+      assert.strictEqual(after.paidAmount, inv.totalAmount, "booked once");
+      assert.strictEqual(after.payments[0].reference, "cfp_1");
+      assert.strictEqual((await L.details(link.token)).status, "paid");
+
+      // webhook: bad signature refused, good one accepted
+      const body = Buffer.from(
+        JSON.stringify({ data: { order: { order_id: o.orderId } } }),
+      );
+      const mkRes = () => ({
+        code: 200,
+        status(c) {
+          this.code = c;
+          return this;
+        },
+        json() {
+          return this;
+        },
+      });
+      const hdr = (h) => (k) => h[k.toLowerCase()];
+      const bad = mkRes();
+      await fee.webhook(
+        {
+          body,
+          get: hdr({
+            "x-webhook-signature": "nope",
+            "x-webhook-timestamp": "1",
+          }),
+        },
+        bad,
+      );
+      assert.strictEqual(bad.code, 401);
+      const ts = "1700000000";
+      const sig = crypto
+        .createHmac("sha256", "cf-secret")
+        .update(ts + body.toString())
+        .digest("base64");
+      const good = mkRes();
+      await fee.webhook(
+        {
+          body,
+          get: hdr({ "x-webhook-signature": sig, "x-webhook-timestamp": ts }),
+        },
+        good,
+      );
+      assert.strictEqual(good.code, 200);
+      assert.strictEqual(
+        (await Invoice.findById(inv._id)).paidAmount,
+        inv.totalAmount,
+        "still once",
+      );
+    } finally {
+      Object.assign(cf, real);
+      delete process.env.CASHFREE_SPLIT_ENABLED;
+      delete process.env.PLATFORM_FEE_PERCENT;
+    }
   });
 
   console.log("\nTrainer on new member");

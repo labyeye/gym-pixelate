@@ -12,6 +12,29 @@ router
   .route("/")
   .get(getSettings)
   .put(authorize("super_admin", "gym_owner"), updateSettings);
+// Get paid online: the gym's bank account for Cashfree settlements (owner only).
+const fee = require("../utils/feeCollect");
+const ah = require("express-async-handler");
+router.get(
+  "/settlement",
+  authorize("super_admin", "gym_owner"),
+  ah(async (req, res) =>
+    res.json({
+      success: true,
+      data: await fee.getSettlement(req.user.tenantId),
+    }),
+  ),
+);
+router.post(
+  "/settlement",
+  authorize("gym_owner"),
+  ah(async (req, res) =>
+    res.json({
+      success: true,
+      data: await fee.saveSettlement(req.user.tenantId, req.body),
+    }),
+  ),
+);
 // An image for an ID-card design (background, logo, badge...). Public like the logo; the design itself is saved through
 // PUT /settings, whose validator only accepts URLs from this folder.
 const multer = require("multer");

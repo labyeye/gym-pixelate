@@ -109,18 +109,21 @@ function smoothPath(p: number[][]) {
   if (!n) return '';
   const f = (v: number) => v.toFixed(1);
   if (n < 3)
-    return p.map(([px, py], i) => `${i ? 'L' : 'M'}${f(px)},${f(py)}`).join(' ');
+    return p
+      .map(([px, py], i) => `${i ? 'L' : 'M'}${f(px)},${f(py)}`)
+      .join(' ');
   const dx = p.slice(1).map((q, i) => q[0] - p[i][0]);
   const sl = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (dx[i] || 1));
   const m = p.map((_, i) =>
     i === 0
       ? sl[0]
       : i === n - 1
-      ? sl[n - 2]
-      : sl[i - 1] * sl[i] <= 0
-      ? 0
-      : (3 * (dx[i - 1] + dx[i])) /
-        ((2 * dx[i] + dx[i - 1]) / sl[i - 1] + (dx[i] + 2 * dx[i - 1]) / sl[i]),
+        ? sl[n - 2]
+        : sl[i - 1] * sl[i] <= 0
+          ? 0
+          : (3 * (dx[i - 1] + dx[i])) /
+            ((2 * dx[i] + dx[i - 1]) / sl[i - 1] +
+              (dx[i] + 2 * dx[i - 1]) / sl[i]),
   );
   let d = `M${f(p[0][0])},${f(p[0][1])}`;
   for (let i = 0; i < n - 1; i++) {
@@ -157,7 +160,9 @@ function LineChart({
   const d = smoothPath(points.map((p, i) => [x(i), y(p.value)]));
   const base = y(0);
   const area =
-    n > 1 ? `${d} L${x(n - 1).toFixed(1)},${base} L${x(0).toFixed(1)},${base} Z` : '';
+    n > 1
+      ? `${d} L${x(n - 1).toFixed(1)},${base} L${x(0).toFixed(1)},${base} Z`
+      : '';
   const gradId = `rc-${color.replace('#', '')}`;
   const ticks = [0, 0.5, 1].map(t => Math.round(max * t));
   const short = (v: number) => {

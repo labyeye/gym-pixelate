@@ -66,10 +66,7 @@ export default function RegisterScreen({ navigation }: any) {
     });
     setLoading(false);
     if (!result.success)
-      showAlert(
-        'Registration Failed',
-        result.error || 'Something went wrong',
-      );
+      showAlert('Registration Failed', result.error || 'Something went wrong');
   };
 
   const field = (

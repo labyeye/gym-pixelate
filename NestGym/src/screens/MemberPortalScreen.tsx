@@ -110,23 +110,51 @@ export default function MemberPortalScreen() {
     }
   };
   const [paying, setPaying] = useState('');
+  const [utrFor, setUtrFor] = useState<{ id: string; utr: string } | null>(
+    null,
+  );
+  const [savingUtr, setSavingUtr] = useState(false);
+  const submitUtr = async () => {
+    if (!utrFor) return;
+    try {
+      setSavingUtr(true);
+      await post(`/invoices/${utrFor.id}/utr`, {
+        utr: utrFor.utr.replace(/s/g, ''),
+      });
+      setUtrFor(null);
+      notify.success(
+        'Payment recorded',
+        'Thank you! Your receipt is on its way.',
+      );
+      refresh();
+    } catch (e: any) {
+      notify.error('Could not record payment', e?.message);
+    } finally {
+      setSavingUtr(false);
+    }
+  };
   // UPI straight to the gym: opens GPay / PhonePe / Paytm with the amount filled in; the desk marks it paid
   const payOnline = async (invoice: any) => {
     try {
       setPaying(invoice._id);
       const d = (await get(`/invoices/${invoice._id}/pay`)).data;
+      // online (Cashfree) runs on the gym's pay page in the browser; marked paid automatically
+      if (d.payUrl) {
+        await Linking.openURL(d.payUrl);
+        return;
+      }
       try {
         await Linking.openURL(d.upiUri);
       } catch {
         notify.error('No UPI app found', `Pay to UPI ID ${d.upiId} instead.`);
         return;
       }
-      notify.success(
-        'After paying',
-        `Send the payment screenshot to ${o?.gym?.name || 'the gym'}. It shows as paid once they confirm.`,
-      );
+      setUtrFor({ id: invoice._id, utr: '' }); // step 2: member types the UTR when back from the UPI app
     } catch (e: any) {
-      notify.error('Could not start payment', e?.message || 'Please try again.');
+      notify.error(
+        'Could not start payment',
+        e?.message || 'Please try again.',
+      );
     } finally {
       setPaying('');
     }
@@ -326,6 +354,35 @@ export default function MemberPortalScreen() {
           );
         })}
       </View>
+
+      <Sheet
+        visible={!!utrFor}
+        title="Confirm your UPI payment"
+        subtitle="Enter the 12-digit UTR / UPI reference shown in your UPI app"
+        onClose={() => setUtrFor(null)}
+        footer={
+          <>
+            <Btn light label="Cancel" onPress={() => setUtrFor(null)} />
+            <Btn
+              label="I have paid"
+              busy={savingUtr}
+              disabled={(utrFor?.utr || '').replace(/s/g, '').length !== 12}
+              onPress={submitUtr}
+            />
+          </>
+        }
+      >
+        <Input
+          label="UTR number"
+          keyboardType="number-pad"
+          maxLength={14}
+          placeholder="e.g. 412345678901"
+          value={utrFor?.utr || ''}
+          onChangeText={v =>
+            setUtrFor(u => (u ? { ...u, utr: v.replace(/[^d ]/g, '') } : u))
+          }
+        />
+      </Sheet>
 
       <Sheet
         visible={!!log}

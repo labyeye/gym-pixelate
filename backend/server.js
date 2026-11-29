@@ -114,6 +114,12 @@ app.post(
   express.raw({ type: "*/*", limit: "1mb" }),
   require("./utils/paymentReconcile").webhook,
 );
+// member fee payments through Easy Split (utils/feeCollect.js)
+app.post(
+  "/api/webhooks/cashfree-fees",
+  express.raw({ type: "*/*", limit: "1mb" }),
+  require("./utils/feeCollect").webhook,
+);
 app.post(
   "/api/webhooks/cashfree-billing",
   express.raw({ type: "*/*", limit: "1mb" }),

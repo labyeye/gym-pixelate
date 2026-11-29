@@ -27,7 +27,7 @@ const paymentLinkSchema = new mongoose.Schema(
     },
     expiresAt: { type: Date, required: true },
     paidAt: { type: Date },
-    // Razorpay order for the attempt in progress.
+    // Cashfree order for the online attempt in progress (utils/feeCollect.js).
     orderId: { type: String },
     // WhatsApp delivery bookkeeping. lastSentMonth ("YYYY-MM", IST) makes the monthly send idempotent.
     sentAt: { type: Date },
@@ -39,5 +39,6 @@ const paymentLinkSchema = new mongoose.Schema(
 );
 
 paymentLinkSchema.index({ invoiceId: 1 }, { unique: true });
+paymentLinkSchema.index({ orderId: 1 }, { sparse: true });
 
 module.exports = mongoose.model("PaymentLink", paymentLinkSchema);
