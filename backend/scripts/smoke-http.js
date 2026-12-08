@@ -146,14 +146,8 @@ const assert = require("assert");
   });
   await step("billing plans are gym plans", async () => {
     const p = await call("GET", "/billing/plans");
-    assert.deepStrictEqual(Object.keys(p.data), [
-      "starter",
-      "growth",
-      "pro",
-      "elite",
-      "enterprise",
-    ]);
-    assert.strictEqual(p.data.starter.priceMonthly, 79900);
+    assert.deepStrictEqual(Object.keys(p.data), ["nestgym", "starter", "growth", "pro"]);
+    assert.strictEqual(p.data.nestgym.priceYearly, 500000);
   });
 
   token = b?.data?.token;

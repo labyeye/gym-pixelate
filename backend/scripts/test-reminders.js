@@ -4,9 +4,6 @@ const assert = require("assert");
 
 (async () => {
   const mongod = await MongoMemoryServer.create();
-  process.env.WHATSAPP_REMINDER_EXPIRING_TEMPLATE = "t_exp";
-  process.env.WHATSAPP_REMINDER_EXPIRED_TEMPLATE = "t_expd";
-  process.env.WHATSAPP_REMINDER_BIRTHDAY_TEMPLATE = "t_bday";
   const mongoose = require("mongoose");
   mongoose.plugin(require("../utils/tenantScope").tenantScopePlugin);
   await mongoose.connect(mongod.getUri("gymrem"));
@@ -72,9 +69,9 @@ const assert = require("assert");
   const r1 = await rem.runForGym(s);
   assert.strictEqual(r1.sent, 3, JSON.stringify([r1, sent]));
   assert.deepStrictEqual(sent.map((x) => x[1]).sort(), [
-    "t_bday",
-    "t_exp",
-    "t_expd",
+    "nestgym_birthday_wish",
+    "nestgym_plan_expired",
+    "nestgym_plan_expiring",
   ]);
   const r2 = await rem.runForGym(s);
   assert.strictEqual(r2.sent, 0, "second run sends nothing");

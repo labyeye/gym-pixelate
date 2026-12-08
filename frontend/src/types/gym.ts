@@ -1,4 +1,5 @@
 export type UserRole =
+  | "super_admin"
   | "gym_owner"
   | "branch_manager"
   | "receptionist"
@@ -20,6 +21,7 @@ export interface User {
 }
 
 export const roleLabels: Record<UserRole, string> = {
+  super_admin: "Super Admin",
   gym_owner: "Gym Owner",
   branch_manager: "Branch Manager",
   receptionist: "Receptionist",

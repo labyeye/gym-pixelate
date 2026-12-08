@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUsageTracker } from "@/hooks/useUsageTracker";
 import TermsGate from "@/components/TermsGate";
@@ -17,47 +18,60 @@ import IntroOnboarding from "@/components/IntroOnboarding";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { CreditsProvider } from "@/contexts/CreditsContext";
 import { Dumbbell } from "lucide-react";
-import PayPage from "./pages/PayPage";
-import DashboardPage from "./pages/DashboardPage";
-import MembersPage from "./pages/MembersPage";
-import MemberProfilePage from "./pages/MemberProfilePage";
-import InvoicesPage from "./pages/InvoicesPage";
-import SubscriptionPage from "./pages/SubscriptionPage";
-import CreditsPage from "./pages/CreditsPage";
-import SettingsPage from "./pages/SettingsPage";
-import LoginPage from "./pages/LoginPage";
-import RegisterPage from "./pages/RegisterPage";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import OnboardingPage from "./pages/OnboardingPage";
-import WelcomePage from "./pages/WelcomePage";
-import NotFound from "./pages/NotFound";
-import PlansPage from "./pages/gym/PlansPage";
-import MembershipsPage from "./pages/MembershipsPage";
-import VaultPage from "./pages/VaultPage";
-import ClassesPage from "./pages/gym/ClassesPage";
-import PersonalTrainingPage from "./pages/gym/PersonalTrainingPage";
-import WorkoutDietPage from "./pages/gym/WorkoutDietPage";
-import TrainersTeamPage from "./pages/gym/TrainersTeamPage";
-import SupportPage from "./pages/gym/SupportPage";
-import StaffAttendancePage from "./pages/gym/StaffAttendancePage";
-import LeavePage from "./pages/gym/LeavePage";
-import PayrollPage from "./pages/gym/PayrollPage";
-import BiometricPage from "./pages/gym/BiometricPage";
-import PosPage from "./pages/gym/PosPage";
-import MemberPortal from "./pages/portal/MemberPortal";
-import ReportsPage from "./pages/gym/ReportsPage";
-import InsightsPage from "./pages/gym/InsightsPage";
-import {
-  LockersPage,
-  ExpensesPage,
-  CouponsPage,
-  AnnouncementsPage,
-  EquipmentPage,
-  VendorsPage,
-} from "./pages/gym/FacilityPages";
 import { NotificationProvider } from "@/components/ui/Notification";
 import RefundNotice from "@/components/RefundNotice";
+
+const PayPage = lazy(() => import("./pages/PayPage"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage"));
+const MembersPage = lazy(() => import("./pages/MembersPage"));
+const MemberProfilePage = lazy(() => import("./pages/MemberProfilePage"));
+const InvoicesPage = lazy(() => import("./pages/InvoicesPage"));
+const SubscriptionPage = lazy(() => import("./pages/SubscriptionPage"));
+const CreditsPage = lazy(() => import("./pages/CreditsPage"));
+const SettingsPage = lazy(() => import("./pages/SettingsPage"));
+const LoginPage = lazy(() => import("./pages/LoginPage"));
+const RegisterPage = lazy(() => import("./pages/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const OnboardingPage = lazy(() => import("./pages/OnboardingPage"));
+const WelcomePage = lazy(() => import("./pages/WelcomePage"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const PlansPage = lazy(() => import("./pages/gym/PlansPage"));
+const MembershipsPage = lazy(() => import("./pages/MembershipsPage"));
+const VaultPage = lazy(() => import("./pages/VaultPage"));
+const FormResponsesPage = lazy(() => import("./pages/gym/FormResponsesPage"));
+const ApiKeysPage = lazy(() => import("./pages/gym/ApiKeysPage"));
+const ClassesPage = lazy(() => import("./pages/gym/ClassesPage"));
+const PersonalTrainingPage = lazy(() => import("./pages/gym/PersonalTrainingPage"));
+const WorkoutDietPage = lazy(() => import("./pages/gym/WorkoutDietPage"));
+const TrainersTeamPage = lazy(() => import("./pages/gym/TrainersTeamPage"));
+const SupportPage = lazy(() => import("./pages/gym/SupportPage"));
+const StaffAttendancePage = lazy(() => import("./pages/gym/StaffAttendancePage"));
+const LeavePage = lazy(() => import("./pages/gym/LeavePage"));
+const PayrollPage = lazy(() => import("./pages/gym/PayrollPage"));
+const BiometricPage = lazy(() => import("./pages/gym/BiometricPage"));
+const PosPage = lazy(() => import("./pages/gym/PosPage"));
+const MemberPortal = lazy(() => import("./pages/portal/MemberPortal"));
+const ReportsPage = lazy(() => import("./pages/gym/ReportsPage"));
+const InsightsPage = lazy(() => import("./pages/gym/InsightsPage"));
+const LockersPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.LockersPage })),
+);
+const ExpensesPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.ExpensesPage })),
+);
+const CouponsPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.CouponsPage })),
+);
+const AnnouncementsPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.AnnouncementsPage })),
+);
+const EquipmentPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.EquipmentPage })),
+);
+const VendorsPage = lazy(() =>
+  import("./pages/gym/FacilityPages").then((m) => ({ default: m.VendorsPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -194,6 +208,22 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <PlansPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/form-responses"
+        element={
+          <ProtectedRoute>
+            <FormResponsesPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/api-keys"
+        element={
+          <ProtectedRoute>
+            {user?.role === "gym_owner" ? <ApiKeysPage /> : <Navigate to="/" replace />}
           </ProtectedRoute>
         }
       />
@@ -400,7 +430,9 @@ const App = () => (
           <BrowserRouter>
             <TopLoader />
             <NotificationProvider>
-              <AppRoutes />
+              <Suspense fallback={<LoadingScreen />}>
+                <AppRoutes />
+              </Suspense>
               <TermsGate />
               <IntroOnboarding />
               <RefundNotice />

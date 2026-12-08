@@ -40,6 +40,9 @@ const app = express();
 
 app.set("trust proxy", 1);
 
+// website forms post from the gym's own domain, so this sits before the strict CORS below
+app.use("/api/public", require("./routes/publicFormRoutes"));
+
 app.use(
   helmet({
     crossOriginEmbedderPolicy: false,
@@ -213,6 +216,7 @@ app.use("/api/settings", require("./routes/settingRoutes"));
 app.use("/api/activity", require("./routes/activityRoutes"));
 app.use("/api/api-keys", require("./routes/apiKeyRoutes"));
 app.use("/api/billing", require("./routes/billingRoutes"));
+app.use("/api/form-responses", require("./routes/formResponseRoutes"));
 app.use("/api/credits", require("./routes/creditsRoutes"));
 app.use("/api/upload", require("./routes/uploadRoutes"));
 app.use("/api/vault", require("./routes/vaultRoutes"));

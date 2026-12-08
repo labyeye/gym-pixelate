@@ -3,6 +3,7 @@ import { UserRole } from "@/types/gym";
 import { pathEnabled, type ModuleFlags } from "@/config/modules";
 import {
   LayoutDashboard,
+  KeyRound,
   Users,
   Dumbbell,
   Settings,
@@ -125,6 +126,12 @@ const allGroups: NavGroup[] = [
         roles: [...DESK, "trainer"],
       },
       {
+        title: "Form Responses",
+        href: "/form-responses",
+        icon: ClipboardList,
+        roles: DESK,
+      },
+      {
         title: "Document Vault",
         href: "/vault",
         icon: ShieldCheck,
@@ -237,6 +244,7 @@ const allGroups: NavGroup[] = [
         icon: LifeBuoy,
         roles: ["gym_owner", "branch_manager"],
       },
+      { title: "API Keys", href: "/api-keys", icon: KeyRound, roles: ["gym_owner"] },
       { title: "Settings", href: "/settings", icon: Settings, roles: MANAGERS },
     ],
   },

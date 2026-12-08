@@ -14,6 +14,14 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   }),
 }));
 
+// native payment SDK has no JS implementation under Jest
+jest.mock('react-native-cashfree-pg-sdk', () => ({
+  CFPaymentGatewayService: {},
+}));
+jest.mock('cashfree-pg-api-contract', () => ({}));
+
+jest.mock('react-native-print', () => ({ print: jest.fn() }));
+
 // lucide ships ESM-only (.mjs); icons are irrelevant to a smoke test.
 jest.mock('react-native-image-picker', () => ({
   launchCamera: jest.fn(),
