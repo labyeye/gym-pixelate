@@ -39,6 +39,7 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const PlansPage = lazy(() => import("./pages/gym/PlansPage"));
 const MembershipsPage = lazy(() => import("./pages/MembershipsPage"));
 const VaultPage = lazy(() => import("./pages/VaultPage"));
+const TournamentsPage = lazy(() => import("./pages/TournamentsPage"));
 const FormResponsesPage = lazy(() => import("./pages/gym/FormResponsesPage"));
 const ApiKeysPage = lazy(() => import("./pages/gym/ApiKeysPage"));
 const ClassesPage = lazy(() => import("./pages/gym/ClassesPage"));
@@ -47,6 +48,7 @@ const WorkoutDietPage = lazy(() => import("./pages/gym/WorkoutDietPage"));
 const TrainersTeamPage = lazy(() => import("./pages/gym/TrainersTeamPage"));
 const SupportPage = lazy(() => import("./pages/gym/SupportPage"));
 const StaffAttendancePage = lazy(() => import("./pages/gym/StaffAttendancePage"));
+const MyProfilePage = lazy(() => import("./pages/MyProfilePage"));
 const LeavePage = lazy(() => import("./pages/gym/LeavePage"));
 const PayrollPage = lazy(() => import("./pages/gym/PayrollPage"));
 const BiometricPage = lazy(() => import("./pages/gym/BiometricPage"));
@@ -175,7 +177,19 @@ function AppRoutes() {
         path="/"
         element={
           <ProtectedRoute>
-            <DashboardPage />
+            {["trainer", "receptionist", "accountant"].includes(user?.role || "") ? (
+              <Navigate to="/my-profile" replace />
+            ) : (
+              <DashboardPage />
+            )}
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/my-profile"
+        element={
+          <ProtectedRoute>
+            <MyProfilePage />
           </ProtectedRoute>
         }
       />
@@ -224,6 +238,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             {user?.role === "gym_owner" ? <ApiKeysPage /> : <Navigate to="/" replace />}
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/tournaments"
+        element={
+          <ProtectedRoute>
+            <TournamentsPage />
           </ProtectedRoute>
         }
       />

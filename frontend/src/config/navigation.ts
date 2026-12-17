@@ -3,6 +3,7 @@ import { UserRole } from "@/types/gym";
 import { pathEnabled, type ModuleFlags } from "@/config/modules";
 import {
   LayoutDashboard,
+  Trophy,
   KeyRound,
   Users,
   Dumbbell,
@@ -71,6 +72,12 @@ const allGroups: NavGroup[] = [
         href: "/",
         icon: LayoutDashboard,
         roles: ALL_ROLES,
+      },
+      {
+        title: "My Profile",
+        href: "/my-profile",
+        icon: UserCheck,
+        roles: ["branch_manager", "receptionist", "trainer", "accountant"],
       },
       {
         title: "Attendance",
@@ -142,6 +149,12 @@ const allGroups: NavGroup[] = [
         href: "/membership-plans",
         icon: Layers,
         roles: MANAGERS,
+      },
+      {
+        title: "Tournaments",
+        href: "/tournaments",
+        icon: Trophy,
+        roles: DESK,
       },
       {
         title: "Lockers",
@@ -225,7 +238,7 @@ const allGroups: NavGroup[] = [
         title: "Announcements",
         href: "/announcements",
         icon: Megaphone,
-        roles: MANAGERS,
+        roles: ALL_ROLES,
       },
     ],
   },
@@ -242,7 +255,7 @@ const allGroups: NavGroup[] = [
         title: "Support",
         href: "/support",
         icon: LifeBuoy,
-        roles: ["gym_owner", "branch_manager"],
+        roles: ALL_ROLES,
       },
       { title: "API Keys", href: "/api-keys", icon: KeyRound, roles: ["gym_owner"] },
       { title: "Settings", href: "/settings", icon: Settings, roles: MANAGERS },

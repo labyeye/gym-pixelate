@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DateField } from '../../components/DateField';
 import { Linking, Text, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import {
@@ -314,11 +315,10 @@ export function PurchasesTab({
           value={f.billNumber}
           onChangeText={set('billNumber')}
         />
-        <Input
+        <DateField
           label="Bill date"
-          placeholder="YYYY-MM-DD"
           value={f.billDate}
-          onChangeText={set('billDate')}
+          onChange={set('billDate')}
         />
         <Btn
           light
@@ -441,22 +441,20 @@ export function SalesTab() {
       />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Input
+          <DateField
             label="From"
-            placeholder="YYYY-MM-DD"
             value={from}
-            onChangeText={v => {
+            onChange={v => {
               setFrom(v);
               setPage(1);
             }}
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Input
+          <DateField
             label="To"
-            placeholder="YYYY-MM-DD"
             value={to}
-            onChangeText={v => {
+            onChange={v => {
               setTo(v);
               setPage(1);
             }}

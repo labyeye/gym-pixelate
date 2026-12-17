@@ -1,4 +1,5 @@
 import { fetchAllPages } from '../../utils/fetchAll';
+import { DateField } from '../../components/DateField';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Plus } from 'lucide-react-native';
@@ -944,11 +945,10 @@ export function PersonalTrainingScreen() {
       >
         {cur?.status === 'active' && canWrite && (
           <View style={{ marginBottom: 12 }}>
-            <Input
+            <DateField withTime
               label="Schedule a session"
-              placeholder="YYYY-MM-DD HH:mm"
               value={when}
-              onChangeText={setWhen}
+              onChange={setWhen}
             />
             <Btn label="Schedule" disabled={!when} onPress={schedule} />
           </View>

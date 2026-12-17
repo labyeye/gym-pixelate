@@ -11,7 +11,6 @@ import {
 
 const PIE = ["#024BAB", "#FA731C", "#00C48C", "#A855F7", "#EF4444", "#14B8A6"];
 import {
-  AlertTriangle,
   Dumbbell,
   BadgeCheck,
   BadgeX,
@@ -130,6 +129,14 @@ export default function DashboardPage() {
     retry: false,
   });
 
+  const tour = useQuery({
+    queryKey: ["dash-tournaments"],
+    queryFn: () =>
+      import("@/services/api").then((m) => m.request<any>("/tournaments/recent")),
+    enabled: desk && moduleOn(modules, "tournaments"),
+    retry: false,
+  });
+
   const st = s?.data || {};
   const ch = c?.data || {};
   const hour = new Date().getHours();
@@ -174,31 +181,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {(st.pendingRenewals > 0 || (money && st.pendingPayments > 0)) && (
-        <div className="flex flex-wrap gap-2 mb-6 p-3 border-2 border-[#FA731C] bg-[#FA731C]/5">
-          <span className="text-xs font-bold text-[#FA731C] uppercase tracking-wider flex items-center gap-1">
-            <AlertTriangle className="w-3.5 h-3.5" /> Action needed
-          </span>
-          {st.pendingRenewals > 0 && (
-            <Link to="/reports">
-              <span className="border-2 p-1 flex items-center gap-1 text-[11px]">
-                <Clock3 className="w-3 h-3" /> {st.pendingRenewals} renewals due
-                in 7 days
-              </span>
-            </Link>
-          )}
-          {money && st.pendingPayments > 0 && (
-            <Link to="/members">
-              <span className="border-2 p-1 flex items-center gap-1 text-[11px]">
-                <Receipt className="w-3 h-3" /> {inr(st.pendingPayments)} dues
-                from {st.membersWithDues ?? 0} members
-              </span>
-            </Link>
-          )}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         {[
           money && {
             label: "Collected this month",
@@ -232,12 +215,43 @@ export default function DashboardPage() {
               sub: `${inr(ch.posByDay?.at(-1)?.revenue || 0)} today`,
             },
           money && {
-            label: "Dues outstanding",
-            n: st.pendingPayments || 0,
+            label: "Dues this month",
+            n: st.duesThisMonth || 0,
             prefix: "₹",
             icon: Receipt,
-            color: st.pendingPayments > 0 ? "#EF4444" : "#14B8A6",
-            sub: `${st.membersWithDues ?? 0} members`,
+            color: st.duesThisMonth > 0 ? "#EF4444" : "#14B8A6",
+            sub: "from invoices raised this month",
+          },
+          money && {
+            label: "Expenses this month",
+            n: st.expensesThisMonth || 0,
+            prefix: "₹",
+            icon: Wallet,
+            color: "#A855F7",
+            sub: "recorded in Reports",
+          },
+          (moduleOn(modules, "trainerAttendance") ||
+            moduleOn(modules, "personalTraining")) && {
+            label: "Total trainers",
+            n: st.activeTrainers ?? 0,
+            icon: Dumbbell,
+            color: "#024BAB",
+            sub: "active",
+          },
+          {
+            label: "Expired memberships",
+            n: st.expiredMemberships ?? 0,
+            icon: BadgeX,
+            color: "#EF4444",
+            sub: "need renewal",
+          },
+          (moduleOn(modules, "trainerAttendance") ||
+            moduleOn(modules, "staffAttendance")) && {
+            label: "Trainer / staff attendance",
+            n: st.attendanceToday ?? 0,
+            icon: Users,
+            color: "#00C48C",
+            sub: "present today",
           },
         ]
           .filter(Boolean)
@@ -417,7 +431,28 @@ export default function DashboardPage() {
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {desk && moduleOn(modules, "tournaments") && (
+        <Panel
+          title={`Tournament registrations (${tour.data?.total ?? 0})`}
+          right={
+            <Link to="/tournaments" className="text-[11px] font-black uppercase underline">
+              All
+            </Link>
+          }
+        >
+          <MiniList
+            empty="No registrations yet"
+            rows={(tour.data?.data || []).map((r: any) => ({
+              id: r._id,
+              a: r.name,
+              b: `${r.tournament}${r.category ? ` · ${r.category}` : ""}`,
+              c: fmtDate(r.createdAt),
+            }))}
+          />
+        </Panel>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
         <Panel title="Announcements" right={<Megaphone className="w-4 h-4" />}>
           {(ann.data?.data || []).length === 0 ? (
             <Empty>Nothing posted</Empty>

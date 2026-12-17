@@ -238,7 +238,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // the module switches decide which menu entries and pages exist, so load them as soon as someone is signed in
   useEffect(() => {
-    if (user) refreshPermissions();
+    // members can't read /settings (portal only); their modules come from /portal/overview
+    if (user && user.role !== "member") refreshPermissions();
     else setModules(null);
   }, [user?.id, refreshPermissions]);
 

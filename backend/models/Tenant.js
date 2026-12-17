@@ -41,7 +41,7 @@ const tenantSchema = new mongoose.Schema(
     email: { type: String, default: "", trim: true, lowercase: true },
     planExpiresAt: {
       type: Date,
-      default: () => new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+      default: () => new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
     },
     status: {
       type: String,

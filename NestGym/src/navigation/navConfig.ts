@@ -20,6 +20,7 @@ import {
   ShoppingBag,
   Tag,
   UserCog,
+  Fingerprint,
   Users,
   Wallet,
   Wrench,
@@ -167,6 +168,12 @@ const groups: NavGroup[] = [
       },
       { title: 'Expenses', route: 'Expenses', icon: Wallet, roles: MONEY },
       {
+        title: 'My Attendance',
+        route: 'MyAttendance',
+        icon: Fingerprint,
+        roles: ALL,
+      },
+      {
         title: 'Staff & Payroll',
         route: 'Staff',
         icon: UserCog,
@@ -182,7 +189,7 @@ const groups: NavGroup[] = [
         title: 'Announcements',
         route: 'Announcements',
         icon: Megaphone,
-        roles: MANAGERS,
+        roles: ALL,
       },
     ],
   },
@@ -205,7 +212,7 @@ const groups: NavGroup[] = [
         title: 'Support',
         route: 'Support',
         icon: Headphones,
-        roles: ['gym_owner', 'branch_manager'],
+        roles: ALL,
       },
       { title: 'Recycle Bin', route: 'Trash', icon: Trash2, roles: MANAGERS },
       { title: 'Security', route: 'Security', icon: ShieldCheck, roles: ALL },
@@ -213,6 +220,13 @@ const groups: NavGroup[] = [
     ],
   },
 ];
+
+// Staff self check-in follows the owner's switches: trainers use trainerAttendance, everyone else staffAttendance.
+const attendanceOn = (role: UserRole, modules?: ModuleFlags) =>
+  (modules as any)?.[role === 'trainer' ? 'trainerAttendance' : 'staffAttendance'] === true;
+const routeOk = (role: UserRole, route: string, modules?: ModuleFlags) =>
+  routeEnabled(modules, route) &&
+  (route !== 'MyAttendance' || attendanceOn(role, modules));
 
 export const navGroupsForRole = (
   role: UserRole,
@@ -222,12 +236,12 @@ export const navGroupsForRole = (
     .map(g => ({
       ...g,
       items: g.items.filter(
-        i => i.roles.includes(role) && routeEnabled(modules, i.route),
+        i => i.roles.includes(role) && routeOk(role, i.route, modules),
       ),
     }))
     .filter(g => g.items.length);
 export const canOpen = (role: UserRole, route: string, modules?: ModuleFlags) =>
-  routeEnabled(modules, route) &&
+  routeOk(role, route, modules) &&
   groups.some(g =>
     g.items.some(i => i.route === route && i.roles.includes(role)),
   );

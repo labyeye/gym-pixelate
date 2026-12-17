@@ -1474,31 +1474,78 @@ const ok = async (fn, user, req) => {
     assert.ok(pi.data.upiUri.startsWith("upi://pay?pa=gym.a%40okaxis"));
     assert.ok(pi.data.upiUri.includes("am=1770.00"));
 
-    // member gives the UTR -> booked at once, once; UTR can't be reused on another invoice
+    // member gives the UTR -> waits for verification (nothing booked); UTR can't be reused on another invoice
     const claim = (id, utr) =>
       call(PORTAL.claimUpi, u, { params: { id: String(id) }, body: { utr } });
     assert.strictEqual((await claim(mine._id, "12345")).code, 400, "bad UTR");
     const c1 = await claim(mine._id, "412345678901");
     assert.strictEqual(c1.code, 200, c1.message);
     await claim(mine._id, "412345678901"); // double tap
-    const paidInv = await Invoice.findById(mine._id);
-    assert.strictEqual(paidInv.status, "paid");
-    assert.strictEqual(paidInv.paidAmount, 1770, "counted once");
-    assert.strictEqual(paidInv.payments[0].method, "upi");
-    assert.strictEqual(paidInv.payments[0].reference, "412345678901");
+    let waiting = await Invoice.findById(mine._id);
+    assert.strictEqual(waiting.status, "pending", "not booked before verification");
+    assert.strictEqual(waiting.paymentClaim.status, "submitted");
+    assert.strictEqual(waiting.paymentClaim.utr, "412345678901");
+    assert.strictEqual(waiting.paymentClaim.amount, 1770);
     const other = await ok(MS.createMembership, A.owner, {
       body: { memberId: m1._id, planId: A.monthly._id, payNow: 0 },
     });
     const otherInv = await Invoice.findOne({
       memberId: m1._id,
       status: "pending",
+      _id: { $ne: mine._id }, // mine is still pending too: nothing is booked before verification
     });
     assert.ok(other && otherInv);
     assert.strictEqual(
       (await claim(otherInv._id, "412345678901")).code,
       409,
-      "UTR reused",
+      "UTR reused while waiting",
     );
+
+    // owner imports the statement: wrong amount / money paid out don't verify, the right row books it once
+    const L = require("../utils/paymentLinks");
+    const tenantB = await L.matchStatement(B.tid, [
+      { utr: "412345678901", amounts: [1770], credit: true },
+    ]);
+    assert.strictEqual(tenantB.verified.length, 0, "other gym's statement can't verify A's claim");
+    let r = await L.matchStatement(A.tid, [
+      { utr: "412345678901", amounts: [177], credit: true },
+    ]);
+    assert.strictEqual(r.verified.length, 0);
+    assert.strictEqual(r.mismatched.length, 1, "amount differs");
+    r = await L.matchStatement(A.tid, [
+      { utr: "412345678901", amounts: [1770], credit: false },
+    ]);
+    assert.strictEqual(r.verified.length, 0, "a debit is not money received");
+    r = await L.matchStatement(A.tid, [
+      { utr: "999999999999", amounts: [1770], credit: true },
+      { utr: "412345678901", amounts: [1770, 25300], credit: true },
+    ]);
+    assert.strictEqual(r.verified.length, 1, JSON.stringify(r));
+    r = await L.matchStatement(A.tid, [
+      { utr: "412345678901", amounts: [1770], credit: true },
+    ]);
+    assert.strictEqual(r.verified.length, 0, "same statement twice books nothing more");
+    const paidInv = await Invoice.findById(mine._id);
+    assert.strictEqual(paidInv.status, "paid");
+    assert.strictEqual(paidInv.paidAmount, 1770, "counted once");
+    assert.strictEqual(paidInv.payments[0].method, "upi");
+    assert.strictEqual(paidInv.payments[0].reference, "412345678901");
+    assert.strictEqual(paidInv.paymentClaim?.status, undefined, "claim cleared");
+    assert.strictEqual(
+      (await claim(otherInv._id, "412345678901")).code,
+      409,
+      "UTR reused after booking",
+    );
+
+    // owner confirms a claim by hand (no statement): books it, keyed on the UTR
+    assert.strictEqual((await claim(otherInv._id, "412345678902")).code, 200);
+    await ok(INV.decideClaim, A.owner, {
+      params: { id: String(otherInv._id) },
+      body: { accept: true },
+    });
+    const byHand = await Invoice.findById(otherInv._id);
+    assert.strictEqual(byHand.status, "paid");
+    assert.strictEqual(byHand.payments.at(-1).idempotencyKey, "utr:412345678902");
     assert.strictEqual(
       (
         await call(

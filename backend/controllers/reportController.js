@@ -4,6 +4,7 @@ const Invoice = require("../models/Invoice");
 const Member = require("../models/Member");
 const Membership = require("../models/Membership");
 const Expense = require("../models/Expense");
+const StaffAttendance = require("../models/StaffAttendance");
 const Product = require("../models/Product");
 const Equipment = require("../models/Equipment");
 const User = require("../models/User");
@@ -84,6 +85,9 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
     recentCollections,
     recentPos,
     recentMemberships,
+    duesMonth,
+    expMonth,
+    attToday,
   ] = await Promise.all([
     collections(m, today, now, null),
     collections(m, monthStart, now, null),
@@ -195,10 +199,24 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
       .select("planName totalAmount createdAt memberId")
       .populate("memberId", "name")
       .lean(),
+    // dues from invoices raised this month
+    dueRows({ ...m, issuedAt: { $gte: monthStart } }),
+    Expense.aggregate([
+      { $match: { ...m, paidOn: { $gte: monthStart } } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    StaffAttendance.countDocuments({
+      ...m,
+      date: { $gte: today },
+      status: { $in: ["present", "late", "half_day"] },
+    }),
   ]);
   res.json({
     success: true,
     data: {
+      duesThisMonth: r2(duesMonth.reduce((s, d) => s + d.due, 0)),
+      expensesThisMonth: r2(expMonth[0]?.total),
+      attendanceToday: attToday,
       todayRevenue: r2(todayC[0]?.total),
       monthlyRevenue: r2(monthC[0]?.total),
       pendingPayments: r2(dues.reduce((s, d) => s + d.due, 0)),

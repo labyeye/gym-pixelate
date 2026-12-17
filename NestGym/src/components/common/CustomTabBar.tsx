@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   BadgeCheck,
   LayoutDashboard,
+  LineChart,
   Menu,
   Receipt,
   Users,
@@ -26,6 +27,7 @@ const TAB_ICONS: Record<string, LucideIcon> = {
   Memberships: BadgeCheck,
   Invoices: Receipt,
   More: Menu,
+  Progress: LineChart, // member app
 };
 
 const BAR_ROW = 60;

@@ -9,7 +9,9 @@ import {
   IndianRupee,
   Plus,
   Printer,
+  Receipt,
   Send,
+  ShieldCheck,
   Trash2,
   Undo2,
   Wallet,
@@ -71,6 +73,8 @@ export default function InvoicesPage() {
   const [pay, setPay] = useState<{ inv: any; mode: "pay" | "refund" } | null>(
     null,
   );
+  const [claim, setClaim] = useState<any>(null);
+  const [verifying, setVerifying] = useState(false);
   const [creating, setCreating] = useState(false);
   const [member, setMember] = useState<any>(null);
   const [lines, setLines] = useState([newLine()]);
@@ -300,6 +304,9 @@ export default function InvoicesPage() {
             />
             {can("Invoices", "create") && (
               <>
+                <Btn light onClick={() => setVerifying(true)}>
+                  <ShieldCheck className="w-4 h-4" /> Verify UPI payments
+                </Btn>
                 <Btn light onClick={sendReminders}>
                   <Send className="w-4 h-4" /> Send pay-link reminders
                 </Btn>
@@ -464,6 +471,15 @@ export default function InvoicesPage() {
                       onClick={() => sendLink(v)}
                     />
                   )}
+                {v.paymentClaim?.status === "submitted" &&
+                  ["pending", "partial"].includes(v.status) &&
+                  can("Invoices", "create") && (
+                    <ActionButton
+                      label={`Check payment screenshot (${inr(v.paymentClaim.amount)})`}
+                      icon={Receipt}
+                      onClick={() => setClaim(v)}
+                    />
+                  )}
                 <ActionButton
                   label="Print / PDF"
                   icon={Printer}
@@ -506,6 +522,73 @@ export default function InvoicesPage() {
         invoice={pay?.inv || null}
         mode={pay?.mode}
         onClose={() => setPay(null)}
+      />
+
+      <Modal
+        open={!!claim}
+        title="Member payment screenshot"
+        subtitle={claim ? `${claim.invoiceNumber} · claimed ${inr(claim.paymentClaim.amount)}` : ""}
+        onClose={() => setClaim(null)}
+        footer={
+          <>
+            <Btn
+              light
+              onClick={async () => {
+                await gym.invoices.decideClaim(claim._id, false);
+                setClaim(null);
+                qc.invalidateQueries({ queryKey: ["invoices"] });
+              }}
+            >
+              Reject
+            </Btn>
+            <Btn
+              onClick={async () => {
+                try {
+                  await gym.invoices.decideClaim(claim._id, true);
+                  notify.success("Payment recorded");
+                  setClaim(null);
+                  qc.invalidateQueries({ queryKey: ["invoices"] });
+                } catch (e: any) {
+                  notify.error("Failed", e.message);
+                }
+              }}
+            >
+              Money received, confirm
+            </Btn>
+          </>
+        }
+      >
+        {claim && (
+          <a href={claim.paymentClaim.screenshot} target="_blank" rel="noreferrer">
+            <img
+              src={claim.paymentClaim.screenshot}
+              alt="Payment screenshot"
+              className="max-h-[60vh] mx-auto border-2 border-black"
+            />
+          </a>
+        )}
+        {claim?.paymentClaim?.utr && (
+          <p className="text-sm font-bold mt-2">
+            UTR <span className="font-mono">{claim.paymentClaim.utr}</span>
+          </p>
+        )}
+        {claim?.paymentClaim?.ocrAmount &&
+          Math.abs(claim.paymentClaim.ocrAmount - claim.paymentClaim.amount) >= 0.01 && (
+            <p className="text-xs font-bold text-[#EF4444] mt-1">
+              Screenshot shows {inr(claim.paymentClaim.ocrAmount)}, member claimed{" "}
+              {inr(claim.paymentClaim.amount)}.
+            </p>
+          )}
+        <p className="text-xs font-bold text-black/60 mt-2">
+          Check the amount in your bank / UPI app first, or use "Verify UPI payments" to match it with your
+          statement. Confirming books it as a UPI payment.
+        </p>
+      </Modal>
+
+      <StatementImport
+        open={verifying}
+        onClose={() => setVerifying(false)}
+        onDone={() => qc.invalidateQueries({ queryKey: ["invoices"] })}
       />
 
       <Modal
@@ -640,5 +723,123 @@ export default function InvoicesPage() {
         </div>
       </Modal>
     </AppLayout>
+  );
+}
+
+/** Owner uploads the statement from their UPI app / bank; waiting member payments with the same UTR + amount get booked. */
+function StatementImport({
+  open,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const notify = useNotify();
+  const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<any>(null);
+  const close = () => {
+    setFile(null);
+    setPassword("");
+    setRes(null);
+    onClose();
+  };
+  const run = async () => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const r = await gym.invoices.importStatement(file, password);
+      setRes(r.data);
+      onDone();
+    } catch (e: any) {
+      notify.error("Statement not read", e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const List = ({ title, rows, tone }: { title: string; rows: any[]; tone: string }) =>
+    rows?.length ? (
+      <div>
+        <p className={`text-[10px] font-black uppercase tracking-widest ${tone}`}>
+          {title} ({rows.length})
+        </p>
+        <ul className="divide-y divide-black/10 border-2 border-black mt-1">
+          {rows.map((x: any) => (
+            <li key={x.invoiceId} className="px-3 py-2 text-xs">
+              <p className="font-bold">
+                {x.member || "Member"} · {x.invoiceNumber} · {inr(x.amount)}
+                {x.utr && <span className="font-mono text-black/50"> · UTR {x.utr}</span>}
+              </p>
+              {x.reason && <p className="text-[#EF4444] font-bold">{x.reason}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+  return (
+    <Modal
+      open={open}
+      title="Verify UPI payments"
+      subtitle="Upload your UPI app or bank statement; matching payments are marked paid"
+      onClose={close}
+      footer={
+        res ? (
+          <Btn onClick={close}>Done</Btn>
+        ) : (
+          <>
+            <Btn light onClick={close}>
+              Cancel
+            </Btn>
+            <Btn busy={busy} disabled={!file} onClick={run}>
+              Import and verify
+            </Btn>
+          </>
+        )
+      }
+    >
+      {!res ? (
+        <div className="space-y-3">
+          <p className="text-xs font-bold text-black/60">
+            Download the statement from PhonePe, Paytm, GPay Business or your bank (Excel, CSV or PDF) for the days
+            members paid. Every waiting payment whose UTR and amount are in it is marked paid and the member gets
+            the receipt.
+          </p>
+          <label className="text-xs font-bold block">
+            Statement file
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv,.pdf"
+              className={inputCls + " mt-1"}
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+            />
+          </label>
+          <TextInput
+            label="PDF password (only if the PDF asks for one)"
+            value={password}
+            onChange={(e: any) => setPassword(e.target.value)}
+          />
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-sm font-black">
+            {res.verified.length} payment{res.verified.length === 1 ? "" : "s"} verified · {res.statementRows}{" "}
+            UPI transactions read from the file
+          </p>
+          <List title="Verified and marked paid" rows={res.verified} tone="text-[#00A070]" />
+          <List title="Need a look" rows={res.mismatched} tone="text-[#EF4444]" />
+          <List title="Not in this statement yet" rows={res.notFound} tone="text-black/50" />
+          <List title="No UTR, check the screenshot by hand" rows={res.noUtr} tone="text-black/50" />
+          {!res.verified.length &&
+            !res.mismatched.length &&
+            !res.notFound.length &&
+            !res.noUtr.length && (
+              <p className="text-xs font-bold text-black/50">No member payments are waiting for verification.</p>
+            )}
+        </div>
+      )}
+    </Modal>
   );
 }

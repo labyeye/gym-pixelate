@@ -290,4 +290,11 @@ const salarySlip = asyncHandler(async (req, res) => {
   res.send(pdf);
 });
 
-module.exports = { getMonth, records, mark, payroll, salarySlip };
+module.exports = {
+  getMonth,
+  records,
+  mark,
+  payroll,
+  salarySlip,
+  buildPayroll,
+};

@@ -28,8 +28,15 @@ const list = asyncHandler(async (req, res) => {
       $lte: istDay(`${m[1]}-${m[2]}-${String(last).padStart(2, "0")}`, true),
     };
   }
+  // ?memberId -> that member's latest visits, any day
+  const one = req.query.memberId
+    ? { memberId: String(req.query.memberId) }
+    : null;
   const data = (
-    await MemberAttendance.find({ tenantId: req.user.tenantId, date })
+    await MemberAttendance.find({
+      tenantId: req.user.tenantId,
+      ...(one || { date }),
+    })
       .populate("memberId", "name phone memberCode")
       .sort("-date -createdAt")
       .limit(3000)

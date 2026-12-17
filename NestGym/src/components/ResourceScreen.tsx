@@ -10,6 +10,7 @@ import { useAuth, isManager } from '../contexts/AuthContext';
 import { useDebounced, useFetch } from '../hooks/useFetch';
 import { C, S } from '../theme';
 import { fmtDate, idOf, titleCase, toInputDate } from '../utils/format';
+import { DateField } from './DateField';
 import { PhoneInput } from './PhoneInput';
 import { MemberPicker, useClasses, usePlans, useTrainers } from './pickers';
 import {
@@ -293,6 +294,20 @@ export default function ResourceScreen(p: Props) {
     if (f.createOnly && editing !== 'new') return null;
     const v = form[f.key];
     switch (f.type) {
+      case 'date':
+      case 'datetime':
+        return (
+          <DateField
+            key={f.key}
+            label={f.label}
+            required={f.required}
+            hint={f.hint}
+            withTime={f.type === 'datetime'}
+            future={/valid|till|expire|next|due/i.test(f.label)}
+            value={v == null ? '' : String(v)}
+            onChange={set(f.key)}
+          />
+        );
       case 'select':
         return (
           <Select
@@ -386,17 +401,10 @@ export default function ResourceScreen(p: Props) {
                 ? 'decimal-pad'
                 : f.type === 'email'
                   ? 'email-address'
-                  : 'default'
+                  : undefined
             }
             autoCapitalize={f.type === 'email' ? 'none' : undefined}
-            placeholder={
-              f.placeholder ||
-              (f.type === 'date'
-                ? 'YYYY-MM-DD'
-                : f.type === 'datetime'
-                  ? 'YYYY-MM-DD HH:mm'
-                  : undefined)
-            }
+            placeholder={f.placeholder}
             value={v == null ? '' : String(v)}
             onChangeText={set(f.key)}
           />

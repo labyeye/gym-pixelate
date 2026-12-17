@@ -1,6 +1,7 @@
 // Billing sheets shared by Members, Member profile and Invoices
 // (web: SellMembershipModal + ActionModals).
 import React, { useEffect, useMemo, useState } from 'react';
+import { DateField } from './DateField';
 import { Text, View } from 'react-native';
 import { gym } from '../api/gym';
 import { C, S } from '../theme';
@@ -285,12 +286,11 @@ export function SellMembershipSheet({
           {plan && (
             <>
               <Pair>
-                <Input
+                <DateField
                   label="Start date"
                   hint="Blank = today (or right after the running plan)"
                   value={startDate}
-                  onChangeText={setStartDate}
-                  placeholder="YYYY-MM-DD"
+                  onChange={setStartDate}
                 />
                 <Select
                   label="Admission fee"
@@ -379,12 +379,11 @@ export function SellMembershipSheet({
                 placeholder="UPI ref, cheque no…"
               />
               {balance > 0 && (
-                <Input
+                <DateField
                   label="Balance due by"
                   hint="Entry is blocked after this date until paid"
                   value={dueDate}
-                  onChangeText={setDueDate}
-                  placeholder="YYYY-MM-DD"
+                  onChange={setDueDate}
                 />
               )}
             </>

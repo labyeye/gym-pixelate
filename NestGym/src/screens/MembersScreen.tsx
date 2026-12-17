@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { DateField } from '../components/DateField';
 import { Linking, Share, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -760,10 +761,10 @@ export default function MembersScreen() {
                 autoCapitalize="none"
                 {...bind('email')}
               />
-              <Input
+              <DateField past
                 label="Date of birth"
-                placeholder="YYYY-MM-DD"
-                {...bind('dob')}
+                value={String(get(form, 'dob') ?? '')}
+                onChange={(v: string) => setForm((f: any) => set(f, 'dob', v))}
               />
             </Pair>
             <Pair>

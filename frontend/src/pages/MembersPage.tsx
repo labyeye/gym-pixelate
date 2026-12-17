@@ -1,5 +1,9 @@
 import { fetchAllPages } from "@/lib/fetchAll";
-import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
+import FaceCapture from "@/components/attendance/FaceCapture";
+import PasswordChecklist from "@/components/PasswordChecklist";
+import { PASSWORD_RULES } from "@/lib/passwordRules";
+import { moduleOn } from "@/config/modules";
+import { useAuth } from "@/contexts/AuthContext";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +13,7 @@ import {
   Eye,
   IdCard,
   Pencil,
+  ScanFace,
   Plus,
   Trash2,
   ShoppingBag,
@@ -19,7 +24,6 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { gym } from "@/services/gymApi";
 import { useNotify, useConfirm } from "@/components/ui/Notification";
 import { usePermission } from "@/hooks/usePermission";
-import { waDigits } from "@/lib/countries";
 import {
   PhoneField,
   ActionButton,
@@ -97,15 +101,14 @@ const set = (o: any, path: string, v: any) => {
   cur[keys[keys.length - 1]] = v;
   return next;
 };
-const wa = (phone: string, text: string) =>
-  `https://wa.me/${waDigits(phone)}?text=${encodeURIComponent(text)}`;
 const EMPTY = {
   photo: "",
   name: "",
   phone: "",
   altPhone: "",
   email: "",
-  gender: "male",
+  password: "",
+  gender: "",
   dob: "",
   anniversary: "",
   occupation: "",
@@ -159,6 +162,8 @@ export default function MembersPage() {
   const [tab, setTab] = useState(0);
   const [saving, setSaving] = useState(false);
   const [sell, setSell] = useState<any>(null);
+  const { modules } = useAuth();
+  const [faceFor, setFaceFor] = useState<any>(null);
   const [idPrint, setIdPrint] = useState<any[] | null>(null);
   const trainers = useTrainers();
 
@@ -232,11 +237,24 @@ export default function MembersPage() {
   const tabs = editing === "new" ? [...TABS, "Membership plan"] : TABS;
 
   const save = async () => {
-    if (!form.name.trim() || !form.phone.trim()) {
+    const isNew = editing === "new";
+    const missing = [
+      !form.name.trim() && "Name",
+      !form.phone.trim() && "Mobile",
+      !form.email.trim() && "Email",
+      !form.gender && "Gender",
+      !form.dob && "Date of birth",
+      !form.photo && "Photo (used for face entry)",
+      isNew &&
+        !PASSWORD_RULES.every((r) => r.test(form.password)) &&
+        "A valid password",
+    ].filter(Boolean);
+    if (missing.length) {
       setTab(0);
-      return notify.error("Name and phone are required");
+      return notify.error("Required", missing.join(", "));
     }
     const body = JSON.parse(JSON.stringify(form));
+    if (!isNew) delete body.password;
     for (const k of ["heightCm", "startWeightKg", "targetWeightKg"])
       body.fitness[k] =
         body.fitness[k] === "" ? undefined : Number(body.fitness[k]);
@@ -248,6 +266,9 @@ export default function MembersPage() {
       setSaving(true);
       if (editing === "new") {
         const created: any = await gym.members.create(body);
+        if (created?.faceWarning) notify.error("Face", created.faceWarning);
+        if (created?.loginError)
+          notify.error("Portal login not created", created.loginError);
         if (planId) {
           try {
             const memberId = created?.data?._id;
@@ -263,7 +284,10 @@ export default function MembersPage() {
             notify.error("Member added, but the plan was not sold", e.message);
           }
         }
-      } else await gym.members.update(editing._id, body);
+      } else {
+        const r: any = await gym.members.update(editing._id, body);
+        if (r?.faceWarning) notify.error("Face", r.faceWarning);
+      }
       notify.success(
         editing === "new" ? "Member added" : "Member updated",
         form.name,
@@ -587,7 +611,6 @@ export default function MembersPage() {
             "Plan",
             "Plan status",
             "Valid till",
-            "Dues",
             "Status",
             "Actions",
           ]}
@@ -654,13 +677,6 @@ export default function MembersPage() {
                     "—"
                   )}
                 </Td>
-                <Td className="text-xs">
-                  {c?.due > 0 ? (
-                    <span className="font-bold text-red-600">{inr(c.due)}</span>
-                  ) : (
-                    <span className="text-black/30">—</span>
-                  )}
-                </Td>
                 <Td>
                   <Pill value={m.status} />
                 </Td>
@@ -671,25 +687,19 @@ export default function MembersPage() {
                       icon={Eye}
                       to={`/members/${m._id}`}
                     />
-                    {can("Memberships", "create") && (
-                      <ActionButton
-                        label={c ? "Renew / sell plan" : "Sell membership"}
-                        icon={ShoppingBag}
-                        onClick={() => setSell(m)}
-                      />
-                    )}
                     <ActionButton
                       label="Print ID card"
                       icon={IdCard}
                       onClick={() => setIdPrint([m])}
                     />
-                    <ActionButton
-                      label="WhatsApp"
-                      icon={WhatsAppIcon}
-                      onClick={() =>
-                        window.open(wa(m.phone, `Hi ${m.name}, `), "_blank")
-                      }
-                    />
+                    {moduleOn(modules, "memberAttendance") &&
+                      can("Members", "update") && (
+                        <ActionButton
+                          label="Register face (gate entry)"
+                          icon={ScanFace}
+                          onClick={() => setFaceFor(m)}
+                        />
+                      )}
                     {can("Members", "update") && (
                       <ActionButton
                         label="Edit"
@@ -713,6 +723,23 @@ export default function MembersPage() {
         </DataTable>
       </div>
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />
+
+      {faceFor && (
+        <FaceCapture
+          title={`Register face: ${faceFor.name}`}
+          onDone={async (photo) => {
+            const m = faceFor;
+            setFaceFor(null);
+            if (!photo) return;
+            try {
+              await gym.attendance.enroll("member", { id: m._id }, photo);
+              notify.success("Face registered");
+            } catch (e: any) {
+              notify.error("Failed", e.message);
+            }
+          }}
+        />
+      )}
 
       {idPrint && (
         <PrintIdCardDialog
@@ -768,19 +795,44 @@ export default function MembersPage() {
                 value={form.photo || ""}
                 name={form.name || ""}
                 onChange={(url) => setForm((f: any) => ({ ...f, photo: url }))}
-                hint="Optional. You can also add or change it later by editing the member."
+                hint="Required. A clear face photo: it is also used to register the face for gate entry."
               />
             </div>
             <TextInput label="Full name" required {...bind("name")} />
             <PhoneField label="Mobile" required {...bind("phone")} />
             <PhoneField label="Alternate mobile" {...bind("altPhone")} />
-            <TextInput label="Email" type="email" {...bind("email")} />
+            <TextInput
+              label="Email (login ID)"
+              type="email"
+              required
+              {...bind("email")}
+            />
+            {editing === "new" && (
+              <div>
+                <TextInput
+                  label="Password (app login)"
+                  required
+                  autoComplete="off"
+                  {...bind("password")}
+                />
+                {form.password && (
+                  <PasswordChecklist password={form.password} />
+                )}
+              </div>
+            )}
             <SelectInput
               label="Gender"
+              required
+              placeholder="Select"
               options={["male", "female", "other"]}
               {...bind("gender")}
             />
-            <TextInput label="Date of birth" type="date" {...bind("dob")} />
+            <TextInput
+              label="Date of birth"
+              type="date"
+              required
+              {...bind("dob")}
+            />
             <TextInput
               label="Marriage anniversary"
               type="date"
@@ -872,8 +924,9 @@ export default function MembersPage() {
                     }))
                   }
                 />{" "}
-                Member confirms the health details are correct and accepts the
-                gym's liability waiver.
+                <span className="text-red-500">*</span> Member confirms the
+                health details are correct and accepts the gym's liability
+                waiver.
               </label>
             )}
           </div>

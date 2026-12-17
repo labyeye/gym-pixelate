@@ -1,4 +1,5 @@
 import { fetchAllPages } from '../utils/fetchAll';
+import { DateField } from '../components/DateField';
 import React, { useMemo, useState } from 'react';
 import { Linking, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -555,11 +556,10 @@ export default function InvoicesScreen() {
             onChange={setMethod}
           />
         </Pair>
-        <Input
+        <DateField
           label="Balance due by"
-          placeholder="YYYY-MM-DD"
           value={dueDate}
-          onChangeText={setDueDate}
+          onChange={setDueDate}
         />
         <Totals
           rows={[

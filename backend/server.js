@@ -220,6 +220,7 @@ app.use("/api/form-responses", require("./routes/formResponseRoutes"));
 app.use("/api/credits", require("./routes/creditsRoutes"));
 app.use("/api/upload", require("./routes/uploadRoutes"));
 app.use("/api/vault", require("./routes/vaultRoutes"));
+app.use("/api/tournaments", require("./routes/tournamentRoutes"));
 app.use("/api/reports", require("./routes/reportRoutes"));
 app.use("/api/portal", require("./routes/portalRoutes"));
 app.use("/api/pay", require("./routes/payRoutes")); // public, token-authenticated

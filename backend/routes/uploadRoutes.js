@@ -139,4 +139,6 @@ router.post(
   },
 );
 
+router.upload = upload;
+router.verifySignature = verifySignature;
 module.exports = router;

@@ -3,11 +3,13 @@ import React, { useMemo, useState } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
+  CheckCircle2,
   FileText,
   Plus,
   RefreshCw,
   TrendingUp,
   Wallet,
+  XCircle,
 } from 'lucide-react-native';
 import { gym } from '../api/gym';
 import { isManager, useAuth } from '../contexts/AuthContext';
@@ -218,6 +220,15 @@ export default function MembershipsScreen() {
                 title={m.memberId?.name || '—'}
                 sub={m.planName || m.planId?.name}
                 status={<Pill value={m.status} />}
+                right={
+                  due <= 0.005 ? (
+                    <CheckCircle2 size={18} color="#15803D" />
+                  ) : (m.paidAmount || 0) > 0 ? (
+                    <Clock3 size={18} color="#C2410C" />
+                  ) : (
+                    <XCircle size={18} color="#B91C1C" />
+                  )
+                }
                 onPress={() =>
                   m.memberId?._id &&
                   nav.navigate('MemberProfile', { id: m.memberId._id })
@@ -281,7 +292,7 @@ export default function MembershipsScreen() {
                           ? 'paid'
                           : (m.paidAmount || 0) > 0
                             ? 'partial'
-                            : 'pending'
+                            : 'unpaid'
                       }
                     />,
                   ],

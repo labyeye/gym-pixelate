@@ -149,7 +149,16 @@ const updateUser = asyncHandler(async (req, res) => {
 
   if (name) user.name = name;
   if (email) user.email = email;
-  if (password) user.password = password;
+  if (password) {
+    if (
+      user.role === "gym_owner" &&
+      !["super_admin", "gym_owner"].includes(req.user.role)
+    )
+      throw fail(403, "Only the owner can change the owner's password");
+    user.password = password;
+    user.failedLogins = 0; // a new password lifts a login block
+    user.lockUntil = undefined;
+  }
   if (role && ["super_admin", "gym_owner"].includes(req.user.role)) {
     // an owner may re-role their staff, but never mint a platform admin
     if (role === "super_admin" && req.user.role !== "super_admin")

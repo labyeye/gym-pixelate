@@ -18,10 +18,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { ArrowLeft, Check, ChevronDown, Search, X } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  Search,
+  X,
+  XCircle,
+} from 'lucide-react-native';
 import { C, FONT, S } from '../theme';
 import { titleCase } from '../utils/format';
 import { iconFor, plain } from '../utils/fieldIcons';
+import { cleanFor, inputRules, isNumericKb } from '../utils/inputRules';
 import FadeInUp from './motion/FadeInUp';
 import Pop from './motion/Pop';
 import AnimatedValue from './motion/AnimatedValue';
@@ -462,6 +472,8 @@ const PILL_OF: Record<string, string> = {
   booked: 'green',
   present: 'green',
   partial: 'orange',
+  unpaid: 'red',
+  overdue: 'red',
   pending: 'orange',
   negotiating: 'orange',
   waitlisted: 'orange',
@@ -486,9 +498,16 @@ const PILL_OF: Record<string, string> = {
   blacklisted: 'red',
   absent: 'red',
 };
+const PILL_ICON: Record<string, any> = {
+  paid: CheckCircle2,
+  partial: Clock3,
+  unpaid: XCircle,
+  overdue: XCircle,
+};
 export function Pill({ value, tone }: { value?: string; tone?: string }) {
   if (!value) return null;
   const [bg, fg] = PILL[tone || PILL_OF[value] || 'white'];
+  const Icon = PILL_ICON[value];
   return (
     <Pop style={{ alignSelf: 'flex-start' }}>
       <View
@@ -500,8 +519,12 @@ export function Pill({ value, tone }: { value?: string; tone?: string }) {
           paddingHorizontal: 7,
           paddingVertical: 1,
           alignSelf: 'flex-start',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 3,
         }}
       >
+        {Icon && <Icon size={11} color={fg} />}
         <Text
           style={{
             fontFamily: FONT.bold,
@@ -758,13 +781,23 @@ export function Input({
   multiline,
   ...rest
 }: TextInputProps & { label?: string; required?: boolean; hint?: string }) {
+  const auto = inputRules(label, multiline);
+  const kb = rest.keyboardType ?? auto.keyboardType;
   return (
     <Field label={label} required={required} hint={hint}>
       <TextInput
         placeholderTextColor="#9CA3AF"
         placeholder={label ? `Enter ${plain(label)}` : undefined}
         multiline={multiline}
+        maxLength={auto.maxLength}
+        keyboardType={auto.keyboardType}
+        autoCapitalize={auto.autoCapitalize}
         {...rest}
+        onChangeText={
+          rest.onChangeText && isNumericKb(kb)
+            ? (v: string) => rest.onChangeText!(cleanFor(kb, v))
+            : rest.onChangeText
+        }
         style={[
           S.input,
           multiline && { minHeight: 70, textAlignVertical: 'top' },
@@ -1083,7 +1116,7 @@ export function Sheet({
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView
@@ -1091,7 +1124,7 @@ export function Sheet({
         style={styles.backdrop}
       >
         <TouchableOpacity
-          style={{ flex: 1 }}
+          style={StyleSheet.absoluteFill}
           activeOpacity={1}
           onPress={onClose}
         />
@@ -1105,25 +1138,8 @@ export function Sheet({
                 gap: 10,
               }}
             >
-              <View
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderWidth: 2,
-                  borderColor: C.black,
-                  borderRadius: 8,
-                  backgroundColor: C.primary,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {React.createElement(iconFor(title), {
-                  size: 16,
-                  color: '#fff',
-                })}
-              </View>
               <View style={{ flex: 1 }}>
-                <Text style={S.h2} numberOfLines={1}>
+                <Text style={[S.h2, { fontSize: 20 }]} numberOfLines={1}>
                   {title}
                 </Text>
                 {!!subtitle && <Text style={S.small}>{subtitle}</Text>}
@@ -1134,8 +1150,9 @@ export function Sheet({
             </TouchableOpacity>
           </View>
           <ScrollView
+            style={{ flex: 1 }}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ padding: 16 }}
+            contentContainerStyle={{ padding: 20 }}
           >
             {children}
           </ScrollView>
@@ -1276,19 +1293,19 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'flex-end',
+    justifyContent: 'center',
+    padding: 16,
   },
+  // Centered dialog with a fixed height: the body scrolls, header and footer (Save / Next) stay put.
   sheet: {
     backgroundColor: C.white,
-    borderTopWidth: 2,
-    borderLeftWidth: 2,
-    borderRightWidth: 2,
+    borderWidth: 2,
     borderColor: C.black,
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
-    maxHeight: '88%',
+    borderRadius: 8,
+    height: '88%',
+    overflow: 'hidden',
   },
-  sheetHead: { padding: 16, borderBottomWidth: 2, borderBottomColor: C.black },
+  sheetHead: { padding: 20, borderBottomWidth: 2, borderBottomColor: C.black },
   sheetFoot: {
     flexDirection: 'row',
     gap: 10,

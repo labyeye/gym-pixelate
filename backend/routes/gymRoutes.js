@@ -374,6 +374,16 @@ router.get("/payroll/slip", protect, can("Staff", "read"), staff.salarySlip);
 
 // Optional staff self check-in/out + leave (gated by Settings.modules.staffAttendance inside the controller)
 router.get("/staff-attendance/me", protect, self.me);
+router.get(
+  "/staff-attendance/profile-me",
+  protect,
+  require("../controllers/staffMeController").profileMe,
+);
+// own salary slip: same PDF as Payroll, locked to the signed-in person
+router.get("/staff-attendance/profile-me/slip", protect, (req, res, next) => {
+  req.query.userId = String(req.user._id);
+  staff.salarySlip(req, res, next);
+});
 router.post("/staff-attendance/check-in", protect, photo, self.checkIn);
 router.post("/staff-attendance/check-out", protect, photo, self.checkOut);
 // face enrolment + biometric ID, the face kiosk, and biometric terminals

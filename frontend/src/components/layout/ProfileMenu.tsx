@@ -41,7 +41,8 @@ export function ProfileMenu() {
 
   const isTrial = tenant?.plan === "trial";
   const isPaid = !!tenant && tenant.status === "active" && !isTrial;
-  const badge = isPaid ? "Premium" : isTrial ? "Trial" : null;
+  // the gym's own NestGym plan means nothing to its members
+  const badge = user.role === "member" ? null : isPaid ? "Premium" : isTrial ? "Trial" : null;
   const metered = !!credits?.metered;
   const go = (to: string) => {
     setOpen(false);
@@ -155,6 +156,22 @@ export function ProfileMenu() {
               <Coins className="w-3.5 h-3.5" /> Credits &amp; usage
             </button>
           )}
+          <div className="px-4 py-3 border-t-2 border-black">
+            <p className="text-[10px] font-bold tracking-wider text-black/50 mb-2">
+              GET THE APP
+            </p>
+            <div className="flex items-center gap-2">
+              <a
+                href="https://play.google.com/store/apps/details?id=com.nestgym"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get it on Google Play"
+                className="block w-[46%]"
+              >
+                <img src="/google-play.webp" alt="Get it on Google Play" className="w-full h-auto" />
+              </a>
+            </div>
+          </div>
           <button
             onClick={logout}
             className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-red-600 hover:bg-red-50 text-left border-t-2 border-black"

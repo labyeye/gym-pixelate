@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { DateField } from '../components/DateField';
 import { Linking, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { gym } from '../api/gym';
@@ -73,19 +74,17 @@ export default function ReportsScreen() {
   const dateFilter = (
     <View style={{ flexDirection: 'row', gap: 10 }}>
       <View style={{ flex: 1 }}>
-        <Input
+        <DateField
           label="From"
           value={from}
-          onChangeText={setFrom}
-          placeholder="YYYY-MM-DD"
+          onChange={setFrom}
         />
       </View>
       <View style={{ flex: 1 }}>
-        <Input
+        <DateField
           label="To"
           value={to}
-          onChangeText={setTo}
-          placeholder="YYYY-MM-DD"
+          onChange={setTo}
         />
       </View>
     </View>

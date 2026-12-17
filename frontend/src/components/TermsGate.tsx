@@ -16,7 +16,7 @@ const SITE = "https://www.pixelatenest.com/legal";
 type Status = { version: string; required: boolean; accepted: boolean };
 
 export default function TermsGate() {
-  const { isAuthenticated } = useAuth() as { isAuthenticated: boolean };
+  const { isAuthenticated, user } = useAuth() as { isAuthenticated: boolean; user: { role?: string } | null };
   const [status, setStatus] = useState<Status | null>(null);
   const [open, setOpen] = useState(true);
   const [agree, setAgree] = useState(false);
@@ -24,12 +24,13 @@ export default function TermsGate() {
   const [error, setError] = useState("");
 
   const check = useCallback(() => {
-    if (!isAuthenticated) return setStatus(null);
+    // members are exempt from Terms (utils/terms.js EXEMPT) and blocked from /api/legal
+    if (!isAuthenticated || user?.role === "member") return setStatus(null);
     legalAPI
       .status()
       .then(setStatus)
       .catch(() => {});
-  }, [isAuthenticated]);
+  }, [isAuthenticated, user?.role]);
   useEffect(check, [check]);
   useEffect(() => {
     // a newer version may have been published while this tab stayed open

@@ -81,9 +81,9 @@ router.get("/plans", (req, res) => {
         gstRate: Subscription.GST_RATE,
         limits: limitsFor("nestgym"),
         trialDays: Subscription.TRIAL_DAYS,
-        members: 1500,
+        members: null,
         features: [
-          "Up to 1,500 active members, 3 branches",
+          "Unlimited members, branches and staff",
           "Membership plans, dues & renewals, GST invoices",
           "One-tap WhatsApp renewal & due reminders",
           "Face-recognition & QR check-in",

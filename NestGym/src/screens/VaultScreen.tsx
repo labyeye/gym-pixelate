@@ -300,6 +300,7 @@ export default function VaultScreen() {
         {forKind !== 'gym' && (
           <Select
             label={titleCase(forKind)}
+            required
             placeholder={`Select ${forKind}…`}
             value={who}
             onChange={setWho}
@@ -308,6 +309,7 @@ export default function VaultScreen() {
         )}
         <Input
           label="Title"
+          required
           placeholder="e.g. Aadhaar card"
           value={title}
           onChangeText={setTitle}

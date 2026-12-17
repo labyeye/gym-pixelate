@@ -1,4 +1,5 @@
 import { fetchAllPages } from '../../utils/fetchAll';
+import { DateField } from '../../components/DateField';
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
@@ -42,6 +43,7 @@ import CompactRow, {
   TableHead,
 } from '../../components/DetailsReveal';
 import { Download as ExportIcon } from 'lucide-react-native';
+import AttendanceSettingsSheet from '../../components/AttendanceSettingsSheet';
 
 /* ------------------------------------------------------------------ trainers */
 const blank = {
@@ -592,11 +594,10 @@ export function TrainersScreen() {
         {ftab === '1' && (
           <>
             <Pair>
-              <Input
+              <DateField past
                 label="Date of birth"
-                placeholder="YYYY-MM-DD"
                 value={f.dob}
-                onChangeText={set('dob')}
+                onChange={set('dob')}
               />
               <Select
                 label="Gender"
@@ -704,11 +705,10 @@ export function TrainersScreen() {
         {ftab === '3' && (
           <>
             <Pair>
-              <Input
+              <DateField
                 label="Joining date"
-                placeholder="YYYY-MM-DD"
                 value={f.joiningDate}
-                onChangeText={set('joiningDate')}
+                onChange={set('joiningDate')}
               />
               <Select
                 label="Employment type"
@@ -787,6 +787,7 @@ const ORDER = Object.keys(STATUS);
 
 export function StaffScreen() {
   const { user } = useAuth();
+  const [attPerson, setAttPerson] = useState<any>(null);
   const canWrite = user?.role === 'gym_owner' || isManager(user);
   const [tab, setTab] = useState('attendance');
   const [date, setDate] = useState(todayStr());
@@ -877,11 +878,10 @@ export function StaffScreen() {
           { id: 'payroll', label: 'Payroll' },
         ]}
       />
-      <Input
+      <DateField
         label={tab === 'attendance' ? 'Date' : 'Month (taken from date)'}
         value={date}
-        onChangeText={setDate}
-        placeholder="YYYY-MM-DD"
+        onChange={setDate}
       />
 
       {tab === 'attendance' && (
@@ -929,6 +929,16 @@ export function StaffScreen() {
                   <Text style={[S.small, { marginTop: 6 }]}>
                     {STATUS[s.marks[day]]?.label}
                   </Text>
+                )}
+                {canWrite && (
+                  <View style={{ marginTop: 10, alignSelf: 'flex-start' }}>
+                    <Btn
+                      small
+                      light
+                      label="Attendance settings"
+                      onPress={() => setAttPerson(s)}
+                    />
+                  </View>
                 )}
               </RCard>
             ))
@@ -1028,6 +1038,11 @@ export function StaffScreen() {
             </Text>
           </>
         ))}
+      <AttendanceSettingsSheet
+        person={attPerson}
+        onClose={() => setAttPerson(null)}
+        onSaved={grid.reload}
+      />
     </Screen>
   );
 }

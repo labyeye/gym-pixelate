@@ -59,6 +59,7 @@ import TrashSettings from "@/components/settings/TrashSettings";
 import UpiSettings from "@/components/gym/UpiSettings";
 import SettlementPanel from "@/components/gym/SettlementPanel";
 import SecuritySettings from "@/components/settings/SecuritySettings";
+import SetPasswordModal from "@/components/gym/SetPasswordModal";
 
 const STAFF_ROLES = ["branch_manager", "receptionist", "trainer", "accountant"];
 const PROFILE0 = {
@@ -97,7 +98,7 @@ export default function SettingsPage() {
     new URLSearchParams(window.location.search).get("tab") || "general",
   );
   const [opened, setOpened] = useState<string[]>([]);
-  const DESIGNERS = ["invoice", "receipt-pdf", "workout-chart", "diet-chart"];
+  const DESIGNERS = ["invoice", "receipt", "workout-chart", "diet-chart"];
   const openDesigner = (id: string) =>
     DESIGNERS.includes(id) &&
     setOpened((o) => (o.includes(id) ? o : [...o, id]));
@@ -239,6 +240,7 @@ export default function SettingsPage() {
     }
   };
 
+  const [pwUser, setPwUser] = useState<any>(null);
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
@@ -304,11 +306,6 @@ export default function SettingsPage() {
                           {
                             id: "receipt",
                             label: "Receipt design",
-                            icon: Receipt,
-                          },
-                          {
-                            id: "receipt-pdf",
-                            label: "Receipt PDF designer",
                             icon: Receipt,
                           },
                           {
@@ -670,7 +667,7 @@ export default function SettingsPage() {
               (
                 [
                   ["invoice", "invoice"],
-                  ["receipt-pdf", "receipt"],
+                  ["receipt", "receipt"],
                   ["workout-chart", "workout"],
                   ["diet-chart", "diet"],
                 ] as const
@@ -682,180 +679,23 @@ export default function SettingsPage() {
                         kind={kind}
                         settings={profile}
                         active={tab === id}
-                        onSaved={(tpl: any) =>
+                        onSaved={(tpl: any) => {
                           setProfile((p: any) => ({
                             ...p,
                             [TEMPLATE_FIELD[kind]]: tpl,
-                          }))
-                        }
+                          }));
+                          // the designer is the receipt design: print with it
+                          if (kind === "receipt")
+                            settingsAPI
+                              .update({
+                                receiptDesign: { ...receipt, style: "designed" },
+                              })
+                              .catch(() => {});
+                        }}
                       />
                     </div>
                   ),
               )}
-
-            {isOwner && (
-              <TabsContent value="receipt" className="w-full">
-                <p className="text-xs font-bold text-black/60 mb-4">
-                  Design the receipt you hand to members for membership and
-                  invoice payments. The cheque style prints the amount in words,
-                  a date box row, an A/C Payee crossing and a signature line,
-                  like a bank cheque.
-                </p>
-                <div className="grid lg:grid-cols-5 gap-5">
-                  <div className="lg:col-span-2 space-y-4">
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest">
-                        Template
-                      </label>
-                      <div className="flex border-2 border-black">
-                        {(
-                          ["standard", "cheque", "slip", "designed"] as const
-                        ).map((k) => (
-                          <button
-                            key={k}
-                            type="button"
-                            onClick={() => setReceipt({ ...receipt, style: k })}
-                            className={cn(
-                              "flex-1 px-3 py-2 text-sm font-bold border-r-2 border-black last:border-r-0 capitalize",
-                              receipt.style === k
-                                ? "bg-[#024BAB] text-white"
-                                : "bg-white hover:bg-[#F0F6FF]",
-                            )}
-                          >
-                            {k === "cheque"
-                              ? "Cheque template"
-                              : k === "slip"
-                                ? "NestHR slip"
-                                : k === "designed"
-                                  ? "Custom designer"
-                                  : "Standard invoice"}
-                          </button>
-                        ))}
-                      </div>
-                      <p className="text-[11px] text-black/50">
-                        Standard uses your Invoice design. Custom designer
-                        prints a PDF laid out in Receipt PDF designer.
-                      </p>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest">
-                        Accent colour
-                      </label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={receipt.accent}
-                          onChange={(e) =>
-                            setReceipt({ ...receipt, accent: e.target.value })
-                          }
-                          className="w-12 h-10 border-2 border-black p-0.5 bg-white"
-                        />
-                        <input
-                          className="border-2 flex-1 px-3 py-2.5 text-sm"
-                          value={receipt.accent}
-                          onChange={(e) =>
-                            setReceipt({ ...receipt, accent: e.target.value })
-                          }
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest">
-                        Signatory
-                      </label>
-                      <input
-                        className="border-2 w-full px-3 py-2.5 text-sm"
-                        value={receipt.signatory}
-                        onChange={(e) =>
-                          setReceipt({ ...receipt, signatory: e.target.value })
-                        }
-                        maxLength={60}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block text-[10px] font-black uppercase tracking-widest">
-                        Footer note
-                      </label>
-                      <textarea
-                        rows={3}
-                        className="border-2 w-full px-3 py-2.5 text-sm resize-none"
-                        value={receipt.note}
-                        onChange={(e) =>
-                          setReceipt({ ...receipt, note: e.target.value })
-                        }
-                        maxLength={200}
-                      />
-                    </div>
-                    {(
-                      [
-                        ["showWords", "Amount in words"],
-                        ["showCrossing", "A/C PAYEE crossing"],
-                        ["showLogo", "Gym logo"],
-                      ] as const
-                    ).map(([k, label]) => (
-                      <label
-                        key={k}
-                        className="flex items-center gap-2 text-sm font-bold cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          className="w-4 h-4 accent-[#024BAB]"
-                          checked={receipt[k]}
-                          onChange={(e) =>
-                            setReceipt({ ...receipt, [k]: e.target.checked })
-                          }
-                        />
-                        {label}
-                      </label>
-                    ))}
-                    <button
-                      onClick={saveReceipt}
-                      disabled={savingReceipt}
-                      className="nb-btn bg-[#024BAB] text-white px-5 py-2 text-sm flex items-center gap-2 disabled:opacity-50"
-                    >
-                      {savingReceipt && (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      )}{" "}
-                      Save receipt design
-                    </button>
-                  </div>
-                  <div className="lg:col-span-3">
-                    <p className="text-[10px] font-black uppercase tracking-widest mb-1">
-                      Preview (sample data)
-                    </p>
-                    <iframe
-                      title="Receipt preview"
-                      className="w-full h-[360px] border-2 border-black bg-white"
-                      srcDoc={chequeReceiptHtml(
-                        {
-                          ...SAMPLE_CHEQUE,
-                          company: {
-                            name:
-                              profile.companyName || SAMPLE_CHEQUE.company.name,
-                            address:
-                              profile.companyAddress ||
-                              SAMPLE_CHEQUE.company.address,
-                            phone:
-                              profile.companyPhone ||
-                              SAMPLE_CHEQUE.company.phone,
-                            gst:
-                              profile.companyGST || SAMPLE_CHEQUE.company.gst,
-                            logoUrl: profile.logoUrl,
-                          },
-                        },
-                        receipt,
-                      )}
-                    />
-                    {receipt.style === "standard" && (
-                      <p className="text-[11px] text-black/50 mt-1">
-                        Standard is selected, so receipts print with your
-                        Invoice design. The preview shows the cheque look.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </TabsContent>
-            )}
 
             {isOwner && (
               <TabsContent value="reminders" className="mt-3 w-full">
@@ -1102,19 +942,22 @@ export default function SettingsPage() {
                       <th className="px-4 py-2.5 text-left text-[10px] font-black text-white uppercase">
                         Status
                       </th>
+                      <th className="px-4 py-2.5 text-left text-[10px] font-black text-white uppercase">
+                        Password
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {usersLoading ? (
                       <tr>
-                        <td colSpan={4} className="text-center py-10">
+                        <td colSpan={5} className="text-center py-10">
                           <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#024BAB]" />
                         </td>
                       </tr>
                     ) : users.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={4}
+                          colSpan={5}
                           className="text-center py-10 text-xs font-black uppercase text-black/30"
                         >
                           No staff yet
@@ -1146,6 +989,15 @@ export default function SettingsPage() {
                               {u.status}
                             </span>
                           </td>
+                          <td className="px-4 py-2.5">
+                            <button
+                              type="button"
+                              className="nb-badge nb-tag-white"
+                              onClick={() => setPwUser(u)}
+                            >
+                              Set password
+                            </button>
+                          </td>
                         </tr>
                       ))
                     )}
@@ -1156,6 +1008,21 @@ export default function SettingsPage() {
           </div>
         </div>
       </Tabs>
+      <SetPasswordModal
+        open={!!pwUser}
+        title="Set password"
+        subtitle={pwUser?.name}
+        onClose={() => setPwUser(null)}
+        onSave={async (password) => {
+          try {
+            await usersAPI.update(pwUser._id || pwUser.id, { password });
+            notify.success("Password updated", pwUser.name);
+            setPwUser(null);
+          } catch (e: any) {
+            notify.error("Could not set password", e.message);
+          }
+        }}
+      />
     </AppLayout>
   );
 }

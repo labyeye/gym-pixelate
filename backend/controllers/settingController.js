@@ -17,6 +17,7 @@ const MODULE_KEYS = [
   "equipment",
   "announcements",
   "vault",
+  "tournaments",
   "staffAttendance",
   "trainerAttendance",
   "memberAttendance",

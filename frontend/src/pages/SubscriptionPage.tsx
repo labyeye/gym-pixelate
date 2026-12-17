@@ -129,7 +129,6 @@ export default function SubscriptionPage() {
         <span>{label}</span>
         <span>
           {used}
-          {max == null ? " / ∞" : ` / ${max}`}
         </span>
       </div>
       <div className="h-3 border-2 border-black bg-white">
@@ -182,16 +181,8 @@ export default function SubscriptionPage() {
       {usage && (
         <Panel title="Plan usage" className="mb-5">
           <div className="grid sm:grid-cols-3 gap-5">
-            {meter(
-              "Active members",
-              usage.members,
-              cap(curPlan, "members") ?? (current === "trial" ? 100 : null),
-            )}
-            {meter(
-              "Staff accounts",
-              usage.staff,
-              cap(curPlan, "staff") ?? (current === "trial" ? 5 : null),
-            )}
+            {meter("Active members", usage.members, null)}
+            {meter("Staff accounts", usage.staff, null)}
           </div>
         </Panel>
       )}
@@ -242,11 +233,7 @@ export default function SubscriptionPage() {
                 )}
               </div>
               <p className="text-xs font-bold text-black/60">
-                {p.members == null && !p.custom
-                  ? "Unlimited members"
-                  : p.members
-                    ? `Up to ${p.members} members`
-                    : "Custom plan"}
+                {p.custom ? "Custom plan" : "Unlimited members"}
               </p>
               <div className="my-3">
                 {total != null ? (
@@ -275,11 +262,6 @@ export default function SubscriptionPage() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex items-center gap-2 text-[11px] font-black uppercase text-black/50">
-                <span>
-                  {p.limits?.staff == null ? "∞" : p.limits.staff} staff
-                </span>
-              </div>
               {p.custom ? (
                 <a
                   className="nb-btn mt-3 px-4 py-2 text-sm text-center bg-white"
@@ -311,8 +293,8 @@ export default function SubscriptionPage() {
         })}
       </div>
       <p className="text-xs font-bold text-black/50 mb-6">
-        Price is per gym per year, plus 18% GST, billed upfront; limits count
-        active members, branches and staff accounts.
+        Price is per gym per year, plus 18% GST, billed upfront. No limit on
+        members, branches or staff.
       </p>
 
       <h3 className="text-xs font-black uppercase tracking-widest mb-2">

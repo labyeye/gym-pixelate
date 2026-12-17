@@ -63,7 +63,8 @@ const get = (url: string, p?: Record<string, any>) =>
 export const gym = {
   members: {
     ...resource("members"),
-    portalAccess: (id: string) => post(`/members/${id}/portal-access`),
+    portalAccess: (id: string, password?: string) =>
+      post(`/members/${id}/portal-access`, password ? { password } : {}),
     revokePortal: (id: string) =>
       request<any>(`/members/${id}/portal-access`, json("DELETE")),
     overview: (id: string) => get(`/members/${id}/overview`),
@@ -88,6 +89,18 @@ export const gym = {
     refund: (id: string, b: any) => post(`/invoices/${id}/refund`, b),
     cancel: (id: string) => post(`/invoices/${id}/cancel`),
     sendReceipt: (id: string) => post(`/invoices/${id}/send-receipt`),
+    decideClaim: (id: string, accept: boolean) =>
+      post(`/invoices/${id}/claim`, { accept }),
+    // owner's UPI app / bank statement: books members' waiting UPI payments whose UTR + amount are in it
+    importStatement: (file: File, password?: string) => {
+      const f = new FormData();
+      f.append("file", file);
+      if (password) f.append("password", password);
+      return request<any>("/invoices/claims/statement", {
+        method: "POST",
+        body: f,
+      });
+    },
   },
   classes: {
     ...resource("classes"),

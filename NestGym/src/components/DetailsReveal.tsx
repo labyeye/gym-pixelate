@@ -75,7 +75,7 @@ export function TableHead({ label }: { label: string }) {
       }}
     >
       <Text style={[t, { flex: 1 }]}>{label}</Text>
-      <Text style={[t, { width: 120 }]}>Status</Text>
+      <Text style={[t, { width: 140 }]}>Status</Text>
     </View>
   );
 }
@@ -168,7 +168,7 @@ export default function CompactRow({
         </View>
         <View
           style={{
-            minWidth: 120,
+            minWidth: 140,
             flexDirection: 'row',
             alignItems: 'center',
             gap: 6,

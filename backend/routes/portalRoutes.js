@@ -29,12 +29,26 @@ router.get("/classes/mine", c.myBookings);
 router.post("/classes/book", c.book);
 router.post("/classes/book-paid", c.classBookPaid);
 router.post("/classes/bookings/:id/cancel", c.cancelBooking);
+router.get("/tournaments", needModule("tournaments"), c.tournaments);
+router.post("/tournaments/:id/register", needModule("tournaments"), c.registerTournament);
+router.get("/visits", needModule("memberAttendance"), c.visits);
 router.get("/announcements", c.announcements);
 router.get("/membership/change-options", c.changeOptions);
 router.post("/membership/change", c.changePlan);
 router.get("/membership/renew-options", c.renewOptions);
 router.post("/membership/renew", c.renewPlan);
 router.get("/invoices/:id/pay", c.payInfo);
+// member sends a payment screenshot + amount; the owner confirms it
+const up = require("./uploadRoutes");
+router.post(
+  "/invoices/:id/claim",
+  (req, res, next) =>
+    up.upload.single("file")(req, res, (e) =>
+      e ? res.status(400).json({ success: false, message: e.message }) : next(),
+    ),
+  up.verifySignature,
+  c.claimProof,
+);
 router.post("/invoices/:id/utr", c.claimUpi);
 
 module.exports = router;

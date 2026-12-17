@@ -10,6 +10,25 @@ const TrainerAssignment = require("../models/TrainerAssignment");
 const User = require("../models/User");
 const Locker = require("../models/Locker");
 const logActivity = require("../utils/activityLogger");
+const fs = require("fs");
+const path = require("path");
+const { enrollFace } = require("../utils/faceClient");
+const { checkPasswordRules } = require("../utils/passwordPolicy");
+
+// The profile photo IS the face enrolment: read the uploaded file back and store its embedding.
+// Never blocks saving the member; returns a warning for the desk when it could not be done.
+const enrollFromPhoto = async (member) => {
+  const file = /\/uploads\/([\w.-]+)$/.exec(member.photo || "")?.[1];
+  if (!file) return null;
+  try {
+    const buf = fs.readFileSync(path.join(__dirname, "../uploads", file));
+    const faceDescriptor = await enrollFace(buf, file, "image/jpeg");
+    await Member.updateOne({ _id: member._id }, { $set: { faceDescriptor } });
+    return null;
+  } catch (e) {
+    return `Saved, but the face was not registered: ${e.message}`;
+  }
+};
 const { fail, assertCapacity, nextCode, r2 } = require("../utils/gym");
 
 // fields a client may never set directly
@@ -182,6 +201,14 @@ const createMember = asyncHandler(async (req, res) => {
   const body = clean(req.body);
   if (!body.branchId) throw fail(400, "branchId is required");
   await assertCapacity(tenantId, "members");
+  const password = req.body.password;
+  if (password) {
+    const bad = checkPasswordRules(password);
+    if (bad) throw fail(400, bad);
+    if (!body.email) throw fail(400, "Email is required for a portal login");
+    if (await User.exists({ email: body.email }))
+      throw fail(409, "That email already has a login");
+  }
   const dup = (
     await Member.find({ tenantId, phone: String(body.phone || "").trim() })
   ).find(
@@ -237,6 +264,16 @@ const createMember = asyncHandler(async (req, res) => {
   )
     member.health.declarationSignedAt = new Date();
   await member.save();
+  const faceWarning = await enrollFromPhoto(member);
+  let login;
+  if (password) {
+    try {
+      await require("./portalController").provisionLogin(member, password);
+      login = true;
+    } catch (e) {
+      req.loginError = e.message;
+    }
+  }
   if (trainer) {
     await TrainerAssignment.create({
       tenantId,
@@ -254,16 +291,27 @@ const createMember = asyncHandler(async (req, res) => {
     targetId: member._id,
     ip: req.ip,
   });
-  res.status(201).json({ success: true, data: member });
+  res.status(201).json({
+    success: true,
+    data: member,
+    faceWarning,
+    loginError: req.loginError,
+    login,
+  });
 });
 
 const updateMember = asyncHandler(async (req, res) => {
   const member = await Member.findById(req.params.id);
   if (!member) throw fail(404, "Member not found");
+  const photoBefore = member.photo;
   member.set(clean(req.body));
   if (req.body.referrerCode !== undefined && !member.referredBy)
     member.referredBy = await referrerFrom(req.body.referrerCode, member._id);
   await member.save();
+  const faceWarning =
+    member.photo && member.photo !== photoBefore
+      ? await enrollFromPhoto(member)
+      : null;
   logActivity({
     user: req.user,
     action: "UPDATE",
@@ -272,7 +320,7 @@ const updateMember = asyncHandler(async (req, res) => {
     targetId: member._id,
     ip: req.ip,
   });
-  res.json({ success: true, data: member });
+  res.json({ success: true, data: member, faceWarning });
 });
 
 // A member with history is deactivated, not erased: invoices and memberships must keep pointing at someone.

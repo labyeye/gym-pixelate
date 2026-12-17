@@ -1,21 +1,39 @@
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "@/components/ui/Notification";
-import { Download, Lock, ShieldCheck, Trash2, Upload } from "lucide-react";
+import {
+  Download,
+  FileCheck2,
+  FileX2,
+  FolderOpen,
+  Lock,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { request } from "@/services/api";
 import { gym } from "@/services/gymApi";
-import { Btn, Panel, fmtDate, inputCls, titleCase } from "@/components/gym/kit";
+import {
+  Btn,
+  Field,
+  Modal,
+  Panel,
+  StatCard,
+  fmtDate,
+  inputCls,
+  titleCase,
+} from "@/components/gym/kit";
 
 const API = import.meta.env.VITE_API_URL;
+// the vault is for trainers and staff only
 const CATS = [
+  "id_proof",
   "govt_id",
   "license",
-  "gst",
   "agreement",
-  "insurance",
-  "id_proof",
   "medical",
-  "invoice",
+  "insurance",
   "other",
 ];
 const kb = (n = 0) =>
@@ -35,14 +53,11 @@ export default function VaultPage() {
   const [cat, setCat] = useState("");
   const [title, setTitle] = useState("");
   const [upCat, setUpCat] = useState("other");
-  const [forKind, setForKind] = useState<
-    "gym" | "member" | "trainer" | "staff"
-  >("gym");
   const [who, setWho] = useState("");
-  const [people, setPeople] = useState<{ members: any[]; users: any[] }>({
-    members: [],
-    users: [],
-  });
+  const [upOpen, setUpOpen] = useState(false);
+  const [person, setPerson] = useState("");
+  const [search, setSearch] = useState("");
+  const [users, setUsers] = useState<any[]>([]);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -89,20 +104,17 @@ export default function VaultPage() {
 
   useEffect(() => {
     if (!pass) return;
-    Promise.all([gym.members.list({ limit: 200 }), gym.users.list()])
-      .then(([m, u]: any[]) =>
-        setPeople({ members: m?.data || [], users: u?.data || [] }),
+    gym.users
+      .list()
+      .then((u: any) =>
+        setUsers(
+          (u?.data || []).filter(
+            (x: any) => x.role !== "gym_owner" && x.role !== "member",
+          ),
+        ),
       )
       .catch(() => {});
   }, [pass]);
-  const options =
-    forKind === "member"
-      ? people.members
-      : people.users.filter((u) =>
-          forKind === "trainer"
-            ? u.role === "trainer"
-            : u.role !== "trainer" && u.role !== "gym_owner",
-        );
 
   const sendCode = async () => {
     setBusy(true);
@@ -131,10 +143,8 @@ export default function VaultPage() {
     const f = fileRef.current?.files?.[0];
     if (!f) return setMsg("Choose a file first");
     const fd = new FormData();
-    if (forKind !== "gym" && !who)
-      return setMsg("Choose the person this document belongs to");
-    if (forKind === "member") fd.append("memberId", who);
-    else if (forKind !== "gym") fd.append("userId", who);
+    if (!who) return setMsg("Choose the trainer / staff member");
+    fd.append("userId", who);
     fd.append("file", f);
     fd.append("title", title || f.name);
     fd.append("category", upCat);
@@ -146,6 +156,7 @@ export default function VaultPage() {
     if (r) {
       setTitle("");
       setWho("");
+      setUpOpen(false);
       if (fileRef.current) fileRef.current.value = "";
       load();
     }
@@ -235,6 +246,14 @@ export default function VaultPage() {
       </AppLayout>
     );
 
+  const shown = docs.filter(
+    (d) =>
+      d.userId &&
+      (!person || d.userId._id === person) &&
+      (!search || d.title.toLowerCase().includes(search.toLowerCase())),
+  );
+  const withDocs = new Set(docs.filter((d) => d.userId).map((d) => d.userId._id));
+
   return (
     <AppLayout title="Document Vault">
       <div className="flex items-center justify-between mb-4">
@@ -250,131 +269,193 @@ export default function VaultPage() {
         </button>
       </div>
 
-      <Panel title="Add document" className="mb-4">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+      <div className="grid grid-cols-2 gap-3 mb-5 max-w-xl">
+        <StatCard
+          label="Have documents"
+          value={withDocs.size}
+          icon={FileCheck2}
+          color="#00C48C"
+        />
+        <StatCard
+          label="Missing documents"
+          value={Math.max(0, users.length - withDocs.size)}
+          icon={FileX2}
+          color="#EF4444"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div className="flex flex-wrap gap-2">
           <select
-            className={inputCls + " font-bold"}
-            value={forKind}
-            onChange={(e) => {
-              setForKind(e.target.value as any);
-              setWho("");
-            }}
+            className={inputCls + " font-bold !w-auto"}
+            value={person}
+            onChange={(e) => setPerson(e.target.value)}
           >
-            <option value="gym">For: Gym (licence, GST, agreements...)</option>
-            <option value="member">For: Member</option>
-            <option value="trainer">For: Trainer</option>
-            <option value="staff">For: Staff</option>
+            <option value="">All trainers &amp; staff</option>
+            {users.map((u) => (
+              <option key={u._id} value={u._id}>
+                {u.name} ({titleCase(u.role)})
+              </option>
+            ))}
           </select>
-          {forKind !== "gym" && (
-            <select
-              className={inputCls + " font-bold"}
-              value={who}
-              onChange={(e) => setWho(e.target.value)}
-            >
-              <option value="">Select {forKind}...</option>
-              {options.map((o: any) => (
-                <option key={o._id} value={o._id}>
-                  {o.name}
-                  {o.memberCode ? ` (${o.memberCode})` : ""}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <input
-            className={inputCls}
-            placeholder="Title (e.g. Aadhaar card)"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
           <select
-            className={inputCls + " font-bold"}
-            value={upCat}
-            onChange={(e) => setUpCat(e.target.value)}
+            className={inputCls + " font-bold !w-auto"}
+            value={cat}
+            onChange={(e) => setCat(e.target.value)}
           >
+            <option value="">All types</option>
             {CATS.map((c) => (
               <option key={c} value={c}>
                 {titleCase(c)}
               </option>
             ))}
           </select>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png,.webp"
-            className={inputCls}
-          />
+          <div className="flex items-center gap-2 border-2 border-black bg-white px-3 py-2">
+            <Search className="w-4 h-4 shrink-0 text-black/50" />
+            <input
+              className="bg-transparent text-sm outline-none font-medium"
+              placeholder="Search by name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+        </div>
+        <Btn onClick={() => setUpOpen(true)}>
+          <Upload className="w-4 h-4" /> Upload document
+        </Btn>
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="border-2 bg-white p-12 flex flex-col items-center">
+          <FolderOpen className="w-12 h-12 text-black/20 mb-3" />
+          <p className="font-bold">No documents found</p>
+          <p className="text-sm text-black/50 mt-1">
+            Upload documents for your trainers and staff
+          </p>
+        </div>
+      ) : (
+        <div className="border-2 bg-white overflow-auto">
+          <table className="w-full text-sm min-w-[640px]">
+            <thead>
+              <tr className="border-b-2 border-black bg-[#024BAB]/5 text-left text-xs uppercase tracking-wider">
+                {["Document", "Type", "Person", "Size", "Uploaded", ""].map(
+                  (h) => (
+                    <th key={h} className="px-4 py-3 font-bold">
+                      {h}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((d) => (
+                <tr
+                  key={d._id}
+                  className="border-b border-black/10 hover:bg-[#024BAB]/5"
+                >
+                  <td className="px-4 py-3 font-semibold">{d.title}</td>
+                  <td className="px-4 py-3">
+                    <span className="border-2 border-[#024BAB] text-[#024BAB] text-[10px] font-bold px-2 py-0.5">
+                      {titleCase(d.category)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-xs font-medium">
+                    {d.userId.name}
+                    <p className="text-[10px] text-black/50">
+                      {titleCase(d.userId.role)}
+                    </p>
+                  </td>
+                  <td className="px-4 py-3 text-xs text-black/60">
+                    {kb(d.size)}
+                  </td>
+                  <td className="px-4 py-3 text-xs text-black/60">
+                    {fmtDate(d.createdAt)}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => view(d)}
+                        className="flex items-center gap-1 text-xs font-bold border-2 border-black px-2 py-1 hover:bg-[#024BAB] hover:text-white"
+                      >
+                        <Download className="w-3 h-3" /> Open
+                      </button>
+                      <button
+                        title="Delete"
+                        onClick={() => del(d)}
+                        className="border-2 border-red-500 text-red-500 px-2 py-1 hover:bg-red-500 hover:text-white"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {msg && <p className="text-xs font-bold text-red-600 mt-2">{msg}</p>}
+
+      <Modal
+        open={upOpen}
+        title="Upload document"
+        onClose={() => setUpOpen(false)}
+        footer={
           <Btn onClick={add} disabled={busy}>
             <Upload className="w-4 h-4" /> {busy ? "Encrypting…" : "Upload"}
           </Btn>
+        }
+      >
+        <div className="space-y-3">
+          <Field label="Trainer / staff member" required>
+            <select
+              className={inputCls + " font-bold"}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+            >
+              <option value="">Select...</option>
+              {users.map((u) => (
+                <option key={u._id} value={u._id}>
+                  {u.name} ({titleCase(u.role)})
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Document type" required>
+            <select
+              className={inputCls + " font-bold"}
+              value={upCat}
+              onChange={(e) => setUpCat(e.target.value)}
+            >
+              {CATS.map((c) => (
+                <option key={c} value={c}>
+                  {titleCase(c)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Title">
+            <input
+              className={inputCls}
+              placeholder="e.g. Aadhaar card"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="File"
+            required
+            hint="PDF, JPG, PNG or WebP, up to 10 MB. Encrypted before it is saved."
+          >
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp"
+              className={inputCls}
+            />
+          </Field>
         </div>
-        <p className="text-[11px] text-black/50 mt-2">
-          PDF, JPG, PNG or WebP, up to 10 MB. Encrypted before it is saved.
-        </p>
-        {msg && <p className="text-xs font-bold text-red-600 mt-2">{msg}</p>}
-      </Panel>
-
-      <div className="mb-3">
-        <select
-          className={inputCls + " sm:w-48 font-bold"}
-          value={cat}
-          onChange={(e) => setCat(e.target.value)}
-        >
-          <option value="">Category: all</option>
-          {CATS.map((c) => (
-            <option key={c} value={c}>
-              {titleCase(c)}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <Panel title={`Documents (${docs.length})`}>
-        {docs.length === 0 ? (
-          <p className="text-xs font-black uppercase tracking-widest text-black/30 py-4 text-center">
-            Nothing stored yet
-          </p>
-        ) : (
-          <ul className="divide-y divide-black/10">
-            {docs.map((d) => (
-              <li
-                key={d._id}
-                className="py-2 flex items-center justify-between gap-3 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="font-black truncate">{d.title}</p>
-                  <p className="text-xs text-black/50 truncate">
-                    {titleCase(d.category)} · {kb(d.size)} ·{" "}
-                    {fmtDate(d.createdAt)}
-                    {d.memberId?.name
-                      ? ` \u00b7 Member: ${d.memberId.name}`
-                      : d.userId?.name
-                        ? ` \u00b7 ${titleCase(d.userId.role)}: ${d.userId.name}`
-                        : " \u00b7 Gym"}
-                  </p>
-                </div>
-                <div className="flex gap-2 shrink-0">
-                  <button
-                    title="Open"
-                    onClick={() => view(d)}
-                    className="p-1.5 border-2 border-black"
-                  >
-                    <Download className="w-4 h-4" />
-                  </button>
-                  <button
-                    title="Delete"
-                    onClick={() => del(d)}
-                    className="p-1.5 border-2 border-black text-red-600"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+      </Modal>
     </AppLayout>
   );
 }

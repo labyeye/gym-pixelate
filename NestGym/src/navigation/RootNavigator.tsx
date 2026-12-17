@@ -47,6 +47,8 @@ import {
   PlansScreen,
 } from '../screens/gym/Resources';
 import { StaffScreen, TrainersScreen } from '../screens/gym/TeamScreens';
+import MyAttendanceScreen from '../screens/gym/MyAttendanceScreen';
+import MyProfileScreen from '../screens/gym/MyProfileScreen';
 import {
   ClassesScreen,
   PersonalTrainingScreen,
@@ -73,6 +75,7 @@ const MORE_SCREENS: Record<string, React.ComponentType<any>> = {
   Reports: ReportsScreen,
   Expenses: ExpensesScreen,
   Staff: StaffScreen,
+  MyAttendance: MyAttendanceScreen,
   Equipment: EquipmentScreen,
   Plans: PlansScreen,
   Announcements: AnnouncementsScreen,
@@ -89,7 +92,13 @@ function Tabs() {
   const { user, modules } = useAuth();
   const role = user!.role;
   const tabs: [string, string, React.ComponentType<any>][] = [
-    ['Dashboard', 'Home', DashboardScreen],
+    [
+      'Dashboard',
+      'Home',
+      ['trainer', 'receptionist', 'accountant'].includes(role)
+        ? MyProfileScreen
+        : DashboardScreen,
+    ],
     ...(canOpen(role, 'Members', modules)
       ? [['Members', 'Members', MembersScreen] as any]
       : []),
@@ -98,8 +107,18 @@ function Tabs() {
       : []),
     ['More', 'More', MoreScreen],
   ];
+  // staff with self-attendance on get it as the raised centre button (like NestHR employees)
+  const staffRole = ['trainer', 'receptionist', 'accountant'].includes(role);
+  const selfAtt =
+    (modules as any)?.[role === 'trainer' ? 'trainerAttendance' : 'staffAttendance'] === true;
+  if (staffRole && selfAtt)
+    tabs.splice(Math.min(2, tabs.length - 1), 0, [
+      'MyAttendance',
+      'Attendance',
+      MyAttendanceScreen,
+    ]);
   // Membership status sits in the raised centre button (needs 5 tabs for the notch); Plans live in More
-  if (canOpen(role, 'Memberships', modules))
+  if (!(staffRole && selfAtt) && canOpen(role, 'Memberships', modules))
     tabs.splice(Math.min(2, tabs.length - 1), 0, [
       'Memberships',
       'Status',
@@ -216,6 +235,8 @@ export default function RootNavigator() {
               name="MemberProfile"
               component={MemberProfileScreen}
             />
+            {/* staff's own pages (profile, salary, leaves…) opened from their home */}
+            <Stack.Screen name="MySection" component={MyProfileScreen} />
             <Stack.Screen
               name="InvoiceDetail"
               component={InvoiceDetailScreen}

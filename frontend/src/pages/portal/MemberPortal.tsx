@@ -11,7 +11,30 @@ import {
   LogOut,
   Megaphone,
   Plus,
+  Trophy,
+  Menu,
+  Settings,
+  Activity,
+  X,
+  Calendar,
+  Clock,
+  IndianRupee,
+  Mail,
+  MapPin,
+  Phone,
+  User,
+  UserCheck,
+  Scale,
 } from "lucide-react";
+import { AppHeader } from "@/components/layout/AppHeader";
+import {
+  EssCards,
+  InfoCard,
+  InfoRow,
+  NoticeList,
+  ProfileBanner,
+  StatTiles,
+} from "@/components/gym/EssKit";
 import { request } from "@/services/api";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNotify, useConfirm } from "@/components/ui/Notification";
@@ -20,7 +43,6 @@ import {
   Modal,
   Panel,
   Pill,
-  StatCard,
   TextInput,
   daysFromNow,
   fmtDate,
@@ -30,17 +52,23 @@ import {
 } from "@/components/gym/kit";
 import { cn } from "@/lib/utils";
 import UpiPay from "@/components/gym/UpiPay";
+import logoLong from "@/assets/images/logo_long.png";
 
 const get = (u: string) => request<any>(`/portal${u}`);
 const post = (u: string, b: any = {}) =>
   request<any>(`/portal${u}`, { method: "POST", body: JSON.stringify(b) });
 
 const TABS = [
-  { id: "home", label: "Home", icon: Home },
-  { id: "pay", label: "Bills", icon: CreditCard },
-  { id: "classes", label: "Classes", icon: CalendarDays },
-  { id: "plans", label: "My plan", icon: Dumbbell },
-  { id: "progress", label: "Progress", icon: LineChart },
+  { id: "home", label: "Dashboard", icon: Home, group: "Overview" },
+  { id: "membership", label: "My Membership", icon: Dumbbell, group: "My Gym" },
+  { id: "pay", label: "Bills & Payments", icon: CreditCard, group: "My Gym" },
+  { id: "classes", label: "Classes", icon: CalendarDays, group: "My Gym" },
+  { id: "plans", label: "Workout & Diet", icon: Apple, group: "My Gym" },
+  { id: "progress", label: "Body Progress", icon: LineChart, group: "My Gym" },
+  { id: "visits", label: "My Visits", icon: Activity, group: "My Gym" },
+  { id: "tournaments", label: "Tournaments", icon: Trophy, group: "My Gym" },
+  { id: "news", label: "Announcements", icon: Megaphone, group: "Updates" },
+  { id: "settings", label: "Settings", icon: Settings, group: "Account" },
 ];
 
 export default function MemberPortal() {
@@ -51,6 +79,7 @@ export default function MemberPortal() {
   const [tab, setTab] = useState("home");
   const [paying, setPaying] = useState("");
   const [log, setLog] = useState<any>(null);
+  const [menu, setMenu] = useState(false);
 
   const ov = useQuery({ queryKey: ["p-ov"], queryFn: () => get("/overview") });
   // classes / workout & diet tabs only when the gym switched those modules on
@@ -58,8 +87,20 @@ export default function MemberPortal() {
   const tabs = TABS.filter(
     (t) =>
       (t.id !== "classes" || mods?.classes) &&
-      (t.id !== "plans" || mods?.workoutDiet),
+      (t.id !== "plans" || mods?.workoutDiet) &&
+      (t.id !== "visits" || mods?.memberAttendance) &&
+      (t.id !== "tournaments" || mods?.tournaments),
   );
+  const visits = useQuery({
+    queryKey: ["p-visits"],
+    queryFn: () => get("/visits"),
+    enabled: tab === "visits" && !!mods?.memberAttendance,
+  });
+  const tours = useQuery({
+    queryKey: ["p-tours"],
+    queryFn: () => get("/tournaments"),
+    enabled: (tab === "home" || tab === "tournaments") && !!mods?.tournaments,
+  });
   const inv = useQuery({
     queryKey: ["p-inv"],
     queryFn: () => get("/invoices"),
@@ -83,13 +124,13 @@ export default function MemberPortal() {
   const chg = useQuery({
     queryKey: ["p-change"],
     queryFn: () => get("/membership/change-options"),
-    enabled: tab === "home",
+    enabled: tab === "membership",
   });
   const [changing, setChanging] = useState("");
   const ren = useQuery({
     queryKey: ["p-renew"],
     queryFn: () => get("/membership/renew-options"),
-    enabled: tab === "home",
+    enabled: tab === "membership",
   });
   const renewPlan = async (opt: any) => {
     if (
@@ -142,7 +183,7 @@ export default function MemberPortal() {
   const ann = useQuery({
     queryKey: ["p-ann"],
     queryFn: () => get("/announcements"),
-    enabled: tab === "home",
+    enabled: tab === "home" || tab === "news",
   });
 
   const o = ov.data?.data;
@@ -229,30 +270,225 @@ export default function MemberPortal() {
 
   const m = o.access.membership;
   const left = m ? daysFromNow(m.endDate) : null;
+  const monthVisits = o.report?.visitsThisMonth ?? 0;
+  const me = o.member;
+  const openTours = (tours.data?.data || []).filter(
+    (t: any) => t.status === "open" && !t.registered,
+  ).length;
+  const ptLeft = (o.pt || []).reduce(
+    (n: number, p: any) =>
+      n +
+      p.totalSessions -
+      p.sessions.filter((x: any) => ["completed", "missed"].includes(x.status)).length,
+    0,
+  );
   const dueInvoices = (inv.data?.data || []).filter((i: any) =>
     ["pending", "partial"].includes(i.status),
   );
 
   return (
-    <div className="min-h-screen bg-background pb-20">
-      <header className="sticky top-0 z-20 border-b-2 border-black bg-[#024BAB] text-white px-4 py-3 flex items-center justify-between">
-        <div className="min-w-0">
-          <p className="font-black truncate">{o.gym.name || "Your gym"}</p>
-          <p className="text-xs font-bold text-white/80">
-            {o.member.name} · {o.member.memberCode}
-          </p>
+    <div className="min-h-screen bg-background pb-20 lg:pb-0 lg:pl-60">
+      {menu && (
+        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMenu(false)} />
+      )}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 w-60 bg-white border-r-2 border-black flex flex-col transition-transform lg:translate-x-0",
+          menu ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="h-16 px-4 flex items-center border-b-2 border-black shrink-0">
+          <img src={logoLong} alt="NestGym" className="h-12 w-auto max-w-[11rem] object-contain" />
+          <button className="ml-auto lg:hidden p-1" onClick={() => setMenu(false)}>
+            <X className="w-4 h-4" />
+          </button>
         </div>
-        <button
-          onClick={logout}
-          aria-label="Sign out"
-          className="w-9 h-9 border-2 border-black bg-white text-black flex items-center justify-center"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
-      </header>
+        <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-4">
+          {["Overview", "My Gym", "Updates", "Account"].map((g) => {
+            const items = tabs.filter((t) => t.group === g);
+            return items.length ? (
+              <div key={g}>
+                <p className="px-3 mb-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">{g}</p>
+                <div className="space-y-0.5">
+                  {items.map((t) => (
+                    <button
+                      key={t.id}
+                      onClick={() => {
+                        setTab(t.id);
+                        setMenu(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-3 px-3 py-2.5 text-sm font-semibold border-2",
+                        tab === t.id
+                          ? "bg-[#024BAB] border-black text-white"
+                          : "border-transparent hover:bg-[#024BAB]/10 hover:border-black",
+                      )}
+                    >
+                      <t.icon className="w-[18px] h-[18px] shrink-0" />
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null;
+          })}
+        </nav>
+        <div className="border-t-2 border-black px-3 py-3">
+          <p className="text-xs font-bold truncate">{o.member.name}</p>
+          <p className="text-[10px] text-black/50 mb-2">{o.member.memberCode}</p>
+          <button onClick={logout} className="flex items-center gap-2 text-xs font-semibold hover:text-red-600">
+            <LogOut className="w-3.5 h-3.5" /> Sign out
+          </button>
+        </div>
+      </aside>
 
-      <main className="max-w-3xl mx-auto p-4 space-y-4">
+      <AppHeader
+        title={tabs.find((t) => t.id === tab)?.label || "Dashboard"}
+        onMenuOpen={() => setMenu(true)}
+      />
+
+      <main className="max-w-6xl mx-auto p-4 sm:p-6 space-y-4">
         {tab === "home" && (
+          <>
+            <ProfileBanner
+              avatar={me.photo}
+              name={me.name}
+              status={o.access.allowed ? "active" : m ? m.status : "no plan"}
+              statusOk={o.access.allowed}
+              subtitle={`Member${me.branch ? ` · ${me.branch}` : ""} · ${o.gym.name || "Your gym"}`}
+              code={me.memberCode}
+              chips={[
+                {
+                  label: left !== null && left < 0 ? "Expired" : "Days left",
+                  value: m ? String(Math.abs(left!)) : "—",
+                  icon: Dumbbell,
+                  color: o.access.allowed ? "text-[#00C48C]" : "text-[#EF4444]",
+                },
+                {
+                  label: "To pay",
+                  value: inr(o.due),
+                  icon: IndianRupee,
+                  color: o.due > 0 ? "text-[#EF4444]" : "text-[#024BAB]",
+                },
+                { label: "Joined", value: fmtDate(me.joinedOn), icon: Calendar, color: "text-black" },
+              ]}
+            />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="space-y-5">
+                <InfoCard title="My Membership" icon={Dumbbell}>
+                  <div className="p-4">
+                    <InfoRow label="Plan" value={m?.planName || "No active plan"} icon={Dumbbell} />
+                    <InfoRow label="Valid" value={m ? `${fmtDate(m.startDate)} → ${fmtDate(m.endDate)}` : ""} icon={Calendar} />
+                    <InfoRow label="Status" value={titleCase(m?.status || "inactive")} />
+                    <InfoRow
+                      label="Trainer"
+                      value={o.trainers.map((t: any) => t.trainerId?.name).filter(Boolean).join(", ")}
+                      icon={UserCheck}
+                    />
+                    {o.locker && (
+                      <InfoRow label="Locker" value={`#${o.locker.number} · till ${fmtDate(o.locker.validTill)}`} />
+                    )}
+                    <InfoRow label="Member ID" value={me.memberCode} />
+                  </div>
+                </InfoCard>
+                <InfoCard title="Personal Information" icon={User}>
+                  <div className="p-4">
+                    <InfoRow label="Full name" value={me.name} icon={User} />
+                    <InfoRow label="Phone" value={me.phone} icon={Phone} />
+                    <InfoRow label="Email" value={me.email} icon={Mail} />
+                    <InfoRow label="Gender" value={titleCase(me.gender || "")} />
+                    <InfoRow label="Date of birth" value={me.dob ? fmtDate(me.dob) : ""} icon={Calendar} />
+                    <InfoRow label="Blood group" value={me.bloodGroup} />
+                    <InfoRow label="Address" value={me.address} icon={MapPin} />
+                    <InfoRow
+                      label="Emergency contact"
+                      value={
+                        me.emergencyContact
+                          ? `${me.emergencyContact.name} (${me.emergencyContact.relation || "—"}) ${me.emergencyContact.phone || ""}`
+                          : ""
+                      }
+                      icon={Phone}
+                    />
+                  </div>
+                </InfoCard>
+              </div>
+
+              <div className="lg:col-span-2 space-y-5">
+                <EssCards
+                  items={[
+                    {
+                      label: "Gym timing",
+                      value: o.gym.timing || "Ask the desk",
+                      sub: o.gym.phone ? `Desk ${o.gym.phone}` : o.gym.address || "",
+                      icon: Clock,
+                      color: "text-[#024BAB]",
+                    },
+                    {
+                      label: "Bills",
+                      value: o.due > 0 ? `${inr(o.due)} due` : "All paid",
+                      sub: o.due > 0 ? "Tap to pay" : "Nothing pending",
+                      icon: CreditCard,
+                      color: o.due > 0 ? "text-[#EF4444]" : "text-[#00C48C]",
+                      onClick: () => setTab("pay"),
+                    },
+                    {
+                      label: "My trainer",
+                      value: o.trainers[0]?.trainerId?.name || "Not assigned",
+                      sub: o.trainers[0]?.trainerId?.phone || "Ask the desk to assign one",
+                      icon: UserCheck,
+                      color: "text-[#FA731C]",
+                      onClick: () => setTab("membership"),
+                    },
+                  ]}
+                />
+
+                {(() => {
+                  const tiles = [
+                    { label: left !== null && left < 0 ? "Days expired" : "Days left", value: m ? Math.abs(left!) : 0, color: o.access.allowed ? "#00C48C" : "#EF4444" },
+                    ...(mods?.memberAttendance ? [{ label: "Visits this month", value: monthVisits, color: "#024BAB" }] : []),
+                    ...(o.pt.length > 0 ? [{ label: "PT sessions left", value: ptLeft, color: "#A855F7" }] : []),
+                    ...(o.report?.latestWeightKg ? [{ label: "Weight (kg)", value: o.report.latestWeightKg, color: "#FA731C" }] : []),
+                    ...(mods?.tournaments ? [{ label: "Open tournaments", value: openTours, color: "#FA731C" }] : []),
+                  ];
+                  return <StatTiles items={tiles.slice(0, 4)} />;
+                })()}
+
+                {(!o.access.allowed || (o.access.warnings || []).length > 0) && (
+                  <div className={cn("nb-rise border-2 border-black p-4", o.access.allowed ? "bg-[#FA731C]/10" : "bg-[#EF4444]/10")}>
+                    <p className="text-sm font-bold">
+                      {o.access.allowed ? (o.access.warnings || []).join(" · ") : o.access.reason}
+                    </p>
+                    <button onClick={() => setTab("membership")} className="text-xs font-bold text-[#024BAB] mt-1">
+                      Renew or change plan →
+                    </button>
+                  </div>
+                )}
+
+                {(me.fitness?.goal || me.fitness?.startWeightKg || o.report?.latestWeightKg) && (
+                  <InfoCard title="Fitness" icon={Scale} soft>
+                    <div className="p-4 grid sm:grid-cols-2 gap-x-6">
+                      <InfoRow label="Goal" value={titleCase(me.fitness?.goal || "")} />
+                      <InfoRow label="Level" value={titleCase(me.fitness?.level || "")} />
+                      <InfoRow label="Start weight" value={me.fitness?.startWeightKg ? `${me.fitness.startWeightKg} kg` : ""} />
+                      <InfoRow label="Target weight" value={me.fitness?.targetWeightKg ? `${me.fitness.targetWeightKg} kg` : ""} />
+                      <InfoRow
+                        label="Latest weight"
+                        value={o.report?.latestWeightKg ? `${o.report.latestWeightKg} kg · ${fmtDate(o.report.weighedOn)}` : ""}
+                      />
+                      <InfoRow label="Height" value={me.fitness?.heightCm ? `${me.fitness.heightCm} cm` : ""} />
+                    </div>
+                  </InfoCard>
+                )}
+
+                <InfoCard title="Gym Announcements" icon={Megaphone}>
+                  <NoticeList items={ann.data?.data || []} />
+                </InfoCard>
+              </div>
+            </div>
+          </>
+        )}
+
+        {tab === "membership" && (
           <>
             <div
               className={cn(
@@ -365,15 +601,6 @@ export default function MemberPortal() {
                   {chg.data.data.reason}
                 </p>
               )}
-            <div className="grid grid-cols-1 gap-3">
-              <StatCard
-                label="To pay"
-                value={inr(o.due)}
-                icon={CreditCard}
-                color={o.due > 0 ? "#EF4444" : "#14B8A6"}
-                onClick={() => setTab("pay")}
-              />
-            </div>
             {o.trainers.length > 0 && (
               <Panel title="Your trainer">
                 {o.trainers.map((t: any) => (
@@ -415,6 +642,92 @@ export default function MemberPortal() {
                 </p>
               </Panel>
             )}
+          </>
+        )}
+
+        {tab === "tournaments" && (
+          <>
+                          <Panel title="Tournaments">
+                {(tours.data?.data || []).length === 0 ? (
+                  <p className="text-xs font-bold text-black/40 uppercase">
+                    No upcoming tournaments
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-black/10 text-sm">
+                    {tours.data.data.map((t: any) => (
+                      <li key={t._id} className="py-2 flex justify-between gap-2 items-center">
+                        <div className="min-w-0">
+                          <p className="font-black truncate">{t.title}</p>
+                          <p className="text-xs text-black/60">
+                            {new Date(t.date).toLocaleDateString("en-IN")}
+                            {t.venue ? ` · ${t.venue}` : ""}
+                            {t.entryFee ? ` · Fee ₹${t.entryFee}` : ""}
+                          </p>
+                        </div>
+                        {t.registered ? (
+                          <span className="nb-badge nb-tag-green">Registered</span>
+                        ) : t.status === "open" ? (
+                          <Btn
+                            onClick={async () => {
+                              const category = t.categories?.length
+                                ? window.prompt(`Category: ${t.categories.join(", ")}`) || ""
+                                : "";
+                              if (t.categories?.length && !category) return;
+                              try {
+                                const r = await post(`/tournaments/${t._id}/register`, { category });
+                                notify.success("Registered");
+                                tours.refetch();
+                                if (r.invoice && r.upiUri)
+                                  setUpi({
+                                    upiUri: r.upiUri,
+                                    invoiceId: r.invoice._id,
+                                    upiId: o?.gym?.upiId,
+                                    amount: r.invoice.totalAmount,
+                                    invoiceNumber: r.invoice.invoiceNumber,
+                                  });
+                              } catch (e: any) {
+                                notify.error("Could not register", e.message);
+                              }
+                            }}
+                          >
+                            Register
+                          </Btn>
+                        ) : (
+                          <span className="nb-badge">Closed</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+          </>
+        )}
+
+        {tab === "visits" && (
+          <>
+                          <Panel title="My gym visits">
+                {(visits.data?.data || []).length === 0 ? (
+                  <p className="text-xs font-bold text-black/40 uppercase">
+                    No visits yet
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-black/10 text-sm max-h-60 overflow-auto">
+                    {visits.data.data.map((v: any) => (
+                      <li key={v._id} className="py-1.5 flex justify-between">
+                        <b>{new Date(v.date).toLocaleDateString("en-IN")}</b>
+                        <span>
+                          {v.checkIn || "—"} – {v.checkOut || "—"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Panel>
+          </>
+        )}
+
+        {tab === "news" && (
+          <>
             <Panel
               title="Announcements"
               right={<Megaphone className="w-4 h-4" />}
@@ -425,7 +738,7 @@ export default function MemberPortal() {
                 </p>
               ) : (
                 <ul className="space-y-2">
-                  {ann.data.data.slice(0, 4).map((a: any) => (
+                  {ann.data.data.map((a: any) => (
                     <li
                       key={a._id}
                       className="border-l-4 border-[#FA731C] pl-2"
@@ -439,6 +752,45 @@ export default function MemberPortal() {
                   ))}
                 </ul>
               )}
+            </Panel>
+          </>
+        )}
+
+        {tab === "settings" && (
+          <>
+            <Panel title="My profile">
+              <div className="p-3 text-sm space-y-1 font-bold">
+                <p>{o.member.name}</p>
+                <p className="text-black/60">{o.member.memberCode} · {o.member.phone}</p>
+                <p className="text-black/60">{o.gym.name}{o.gym.timing ? ` · ${o.gym.timing}` : ""}</p>
+                {o.gym.address && <p className="text-black/60 text-xs">{o.gym.address}</p>}
+              </div>
+            </Panel>
+            <Panel title="Change password">
+              <form
+                className="p-3 space-y-3"
+                onSubmit={async (e: any) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  try {
+                    await request<any>("/auth/change-password", {
+                      method: "PUT",
+                      body: JSON.stringify({
+                        currentPassword: f.get("currentPassword"),
+                        newPassword: f.get("newPassword"),
+                      }),
+                    });
+                    notify.success("Password changed");
+                    e.currentTarget.reset();
+                  } catch (er: any) {
+                    notify.error("Could not change password", er.message);
+                  }
+                }}
+              >
+                <TextInput label="Current password" name="currentPassword" type="password" required />
+                <TextInput label="New password" name="newPassword" type="password" required hint="8+ characters with upper, lower, number and symbol" />
+                <Btn type="submit">Update password</Btn>
+              </form>
             </Panel>
             <Panel title="How likely are you to recommend us?">
               <div className="p-3 flex flex-wrap gap-1.5">
@@ -471,11 +823,9 @@ export default function MemberPortal() {
                 ))}
               </div>
             </Panel>
-            {o.gym.phone && (
-              <p className="text-center text-xs font-bold text-black/50">
-                Need help? Call {o.gym.phone}
-              </p>
-            )}
+            <Btn light onClick={logout}>
+              <LogOut className="w-4 h-4" /> Sign out
+            </Btn>
           </>
         )}
 
@@ -508,13 +858,25 @@ export default function MemberPortal() {
                     )}
                   </div>
                   {["pending", "partial"].includes(i.status) &&
-                    (o.gym.onlinePayments ? (
+                    (i.paymentClaim?.status === "submitted" ? (
+                      <span className="text-right text-xs font-black uppercase text-[#FA731C]">
+                        Under verification
+                        {i.paymentClaim.utr && (
+                          <span className="block font-mono font-bold normal-case text-black/50">
+                            UTR {i.paymentClaim.utr}
+                          </span>
+                        )}
+                      </span>
+                    ) : o.gym.onlinePayments ? (
                       <Btn
                         color="#00A070"
                         busy={paying === i._id}
                         onClick={() => payOnline(i)}
                       >
-                        <CreditCard className="w-4 h-4" /> Pay by UPI
+                        <CreditCard className="w-4 h-4" />{" "}
+                        {i.paymentClaim?.status === "rejected"
+                          ? "Not received, pay again"
+                          : "Pay by UPI"}
                       </Btn>
                     ) : (
                       <span className="text-xs font-black uppercase text-black/40">
@@ -730,23 +1092,27 @@ export default function MemberPortal() {
         )}
       </main>
 
-      <nav
-        className="fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white grid"
-        style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}
-      >
-        {tabs.map((t) => (
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-black bg-white flex">
+        {tabs.slice(0, 4).map((t) => (
           <button
             key={t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              "flex flex-col items-center gap-0.5 py-2 text-[10px] font-black uppercase tracking-wider border-r border-black/10 last:border-0",
+              "flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-black uppercase tracking-wider border-r border-black/10",
               tab === t.id ? "bg-[#FA731C] text-white" : "",
             )}
           >
             <t.icon className="w-5 h-5" />
-            {t.label}
+            {t.label.split(" ")[0]}
           </button>
         ))}
+        <button
+          onClick={() => setMenu(true)}
+          className="flex-1 flex flex-col items-center gap-0.5 py-2 text-[10px] font-black uppercase tracking-wider"
+        >
+          <Menu className="w-5 h-5" />
+          More
+        </button>
       </nav>
 
       <Modal
@@ -762,8 +1128,16 @@ export default function MemberPortal() {
             uri={upi.upiUri}
             upiId={upi.upiId}
             gymName={o?.gym?.name}
-            onUtr={async (utr) => {
-              await post(`/invoices/${upi.invoiceId}/utr`, { utr });
+            amountDue={upi.amount}
+            onProof={async (amount, file, utr) => {
+              const fd = new FormData();
+              fd.append("amount", String(amount));
+              fd.append("file", file);
+              if (utr) fd.append("utr", utr);
+              await request<any>(`/portal/invoices/${upi.invoiceId}/claim`, {
+                method: "POST",
+                body: fd,
+              });
               refresh();
             }}
           />

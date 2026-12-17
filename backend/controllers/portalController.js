@@ -1,5 +1,9 @@
 const crypto = require("crypto");
-const { generatePassword } = require("../utils/passwordPolicy");
+const fs = require("fs");
+const {
+  generatePassword,
+  checkPasswordRules,
+} = require("../utils/passwordPolicy");
 const asyncHandler = require("express-async-handler");
 const Member = require("../models/Member");
 const User = require("../models/User");
@@ -14,7 +18,6 @@ const Locker = require("../models/Locker");
 const Setting = require("../models/Setting");
 const PTPackage = require("../models/PTPackage");
 const classes = require("./classController");
-const ops = require("./opsController");
 const logActivity = require("../utils/activityLogger");
 const links = require("../utils/paymentLinks");
 const GymClass = require("../models/GymClass");
@@ -30,17 +33,15 @@ const membershipCtl = require("./membershipController");
 
 /* ------------------------------------------------------------ staff side: grant access */
 
-// Creates (or resets) the member's login. The temporary password is returned ONCE for the desk to hand over.
-const grantAccess = asyncHandler(async (req, res) => {
-  const member = await Member.findById(req.params.id);
-  if (!member) throw fail(404, "Member not found");
-  if (member.status !== "active") throw fail(409, `Member is ${member.status}`);
-  const temp = generatePassword(10); // typed in by the desk
+// Creates the member's login, or resets its password. Returns the user and whether it was just created.
+const provisionLogin = async (member, temp) => {
   let user = member.userId ? await User.findById(member.userId) : null;
   const created = !user;
   if (user) {
     user.password = temp;
     user.status = "active";
+    user.failedLogins = 0;
+    user.lockUntil = undefined;
     await user.save();
   } else {
     // a real email the member already has is the nicest login; otherwise a generated one that can't clash across gyms
@@ -61,6 +62,21 @@ const grantAccess = asyncHandler(async (req, res) => {
     member.userId = user._id;
     await member.save();
   }
+  return { user, created };
+};
+
+// The password is returned ONCE for the desk to hand over (typed by the desk, else generated).
+const grantAccess = asyncHandler(async (req, res) => {
+  const member = await Member.findById(req.params.id);
+  if (!member) throw fail(404, "Member not found");
+  if (member.status !== "active") throw fail(409, `Member is ${member.status}`);
+  const given = req.body?.password;
+  if (given) {
+    const bad = checkPasswordRules(given);
+    if (bad) throw fail(400, bad);
+  }
+  const temp = given || generatePassword(10);
+  const { user, created } = await provisionLogin(member, temp);
   logActivity({
     user: req.user,
     action: "UPDATE",
@@ -129,11 +145,30 @@ const overview = asyncHandler(async (req, res) => {
         "companyName companyPhone companyAddress onlinePaymentsEnabled upiId gymTiming modules",
       ),
     ]);
+  // "report card" numbers for the member dashboard (NestHR ESS style): visits this month + latest weight
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  const [visitsThisMonth, lastWeigh, branch] = await Promise.all([
+    setting?.modules?.memberAttendance === true
+      ? require("../models/MemberAttendance").countDocuments({
+          memberId: member._id,
+          date: { $gte: monthStart },
+        })
+      : null,
+    BodyMeasurement.findOne({ memberId: member._id, weightKg: { $gt: 0 } })
+      .sort("-measuredAt")
+      .select("weightKg measuredAt")
+      .lean(),
+    require("../models/Branch").findById(member.branchId).select("name").lean(),
+  ]);
   // opt-in modules (Settings > Modules), off until the owner switches them on
   const modules = {
     classes: setting?.modules?.classes === true,
     personalTraining: setting?.modules?.personalTraining === true,
     workoutDiet: setting?.modules?.workoutDiet === true,
+    memberAttendance: setting?.modules?.memberAttendance === true,
+    tournaments: setting?.modules?.tournaments === true,
   };
   // Membership status shown on the member's home card (no gate/check-in any more, just "is my plan running").
   const now = new Date();
@@ -167,12 +202,43 @@ const overview = asyncHandler(async (req, res) => {
         memberCode: member.memberCode,
         photo: member.photo,
         phone: member.phone,
+        email: member.email,
+        gender: member.gender,
+        dob: member.dob,
+        joinedOn: member.joinedOn || member.createdAt,
+        address: [member.address, member.city, member.pincode]
+          .filter(Boolean)
+          .join(", "),
+        branch: branch?.name || "",
+        bloodGroup: member.health?.bloodGroup || "",
+        emergencyContact: member.emergencyContact?.name
+          ? {
+              name: member.emergencyContact.name,
+              phone: member.emergencyContact.phone,
+              relation: member.emergencyContact.relation,
+            }
+          : null,
+        fitness: {
+          goal: member.fitness?.goal || "",
+          level: member.fitness?.level || "",
+          heightCm: member.fitness?.heightCm,
+          startWeightKg: member.fitness?.startWeightKg,
+          targetWeightKg: member.fitness?.targetWeightKg,
+        },
+      },
+      report: {
+        visitsThisMonth,
+        latestWeightKg: lastWeigh?.weightKg ?? null,
+        weighedOn: lastWeigh?.measuredAt ?? null,
       },
       gym: {
         name: setting?.companyName,
         phone: setting?.companyPhone,
         address: setting?.companyAddress,
-        timing: setting?.gymTiming,
+        // text, not the {open, close} object: web + mobile render it straight into the page
+        timing: setting?.gymTiming?.open
+          ? `${setting.gymTiming.open} – ${setting.gymTiming.close || ""}`
+          : null,
         onlinePayments: !!(setting?.onlinePaymentsEnabled && setting?.upiId),
         upiId: setting?.onlinePaymentsEnabled ? setting?.upiId || null : null,
       },
@@ -291,6 +357,17 @@ const addMeasurement = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, data: doc });
 });
 
+const visits = asyncHandler(async (req, res) => {
+  const member = await mine(req);
+  const data = await require("../models/MemberAttendance")
+    .find({ memberId: member._id })
+    .sort("-date")
+    .limit(60)
+    .select("date checkIn checkOut")
+    .lean();
+  res.json({ success: true, count: data.length, data });
+});
+
 const myBookings = asyncHandler(async (req, res) => {
   const member = await mine(req);
   const data = await ClassBooking.find({
@@ -406,9 +483,19 @@ const cancelBooking = asyncHandler(async (req, res, next) => {
   return classes.cancelBooking(req, res, next);
 });
 
-const announcements = asyncHandler(async (req, res, next) => {
+const announcements = asyncHandler(async (req, res) => {
   await mine(req);
-  return ops.activeAnnouncements(req, res, next);
+  const now = new Date();
+  const data = await require("../models/Announcement")
+    .find({
+      tenantId: req.user.tenantId,
+      audience: { $ne: "staff" },
+      publishAt: { $lte: now },
+      $or: [{ expiresAt: null }, { expiresAt: { $gt: now } }],
+    })
+    .sort("-pinned -publishAt")
+    .limit(20);
+  res.json({ success: true, data });
 });
 
 /* -------------------------------------------------------------------- online payment */
@@ -648,7 +735,7 @@ const payInfo = asyncHandler(async (req, res) => {
   });
 });
 
-// Member paid by UPI and gives the UTR: booked at once (see paymentLinks.claimUpi).
+// Member paid by UPI and types only the UTR: waits for the owner's verification (see paymentLinks.submitClaim).
 const claimUpi = asyncHandler(async (req, res) => {
   const member = await mine(req);
   const inv = await Invoice.findOne({
@@ -668,23 +755,150 @@ const claimUpi = asyncHandler(async (req, res) => {
     user: req.user,
     action: "PAYMENT",
     module: "Invoice",
-    description: `${member.name} paid by UPI on ${updated.invoiceNumber} (UTR ${String(req.body.utr).trim()})`,
+    description: `${member.name} sent UPI UTR ${String(req.body.utr).trim()} on ${updated.invoiceNumber} for verification`,
     targetId: updated._id,
     ip: req.ip,
   });
   res.json({ success: true, data: updated });
 });
 
+// Member uploads the UPI screenshot: the payment reader picks the UTR (and amount) off it. Nothing is booked
+// until the owner imports their statement or confirms it (paymentLinks.submitClaim / matchStatement).
+const claimProof = asyncHandler(async (req, res) => {
+  const member = await mine(req);
+  const inv = await Invoice.findOne({
+    _id: req.params.id,
+    memberId: member._id,
+    status: { $in: ["pending", "partial"] },
+  });
+  const drop = () => req.file && fs.unlink(req.file.path, () => {});
+  if (!inv) {
+    drop();
+    throw fail(404, "Nothing to pay on this invoice");
+  }
+  if (!req.file) throw fail(400, "Upload the payment screenshot");
+  const typed = String(req.body.utr || "").replace(/\s/g, "");
+  const read = await require("../utils/paymentOcr").readScreenshot(req.file.path);
+  const utr = typed || read?.utr || null;
+  // the reader ran and found no UTR: ask for it, the owner's statement can only be matched on the UTR
+  if (!utr && read) {
+    drop();
+    throw fail(
+      422,
+      "We couldn't read the UTR from this screenshot. Type the 12-digit UTR / UPI reference shown in your payment app.",
+      { code: "UTR_NEEDED" },
+    );
+  }
+  const base = (
+    process.env.API_BASE_URL || `${req.protocol}://${req.get("host")}`
+  ).replace(/\/$/, "");
+  let saved;
+  try {
+    saved = await links.submitClaim(member.tenantId, inv._id, {
+      utr,
+      amount: Number(req.body.amount) || read?.amount || undefined,
+      ocrAmount: read?.amount || undefined,
+      screenshot: `${base}/uploads/${req.file.filename}`,
+    });
+  } catch (e) {
+    drop();
+    throw e;
+  }
+  logActivity({
+    user: req.user,
+    action: "PAYMENT",
+    module: "Invoice",
+    description: `${member.name} sent UPI proof of ₹${saved.paymentClaim.amount} on ${inv.invoiceNumber}${utr ? ` (UTR ${utr})` : ""}`,
+    targetId: inv._id,
+    ip: req.ip,
+  });
+  res.json({
+    success: true,
+    data: { utr, amount: saved.paymentClaim.amount, ocrAmount: read?.amount || null },
+  });
+});
+
+const tournaments = asyncHandler(async (req, res) => {
+  const member = await mine(req);
+  const rows = await require("../models/Tournament")
+    .find({ tenantId: member.tenantId, date: { $gte: new Date(Date.now() - 86400000) } })
+    .sort("date")
+    .lean();
+  const data = rows.map(({ entries, ...t }) => ({
+    ...t,
+    entryCount: entries.length,
+    registered: entries.some((e) => String(e.memberId) === String(member._id)),
+  }));
+  res.json({ success: true, data });
+});
+
+const registerTournament = asyncHandler(async (req, res) => {
+  const member = await mine(req);
+  const Tournament = require("../models/Tournament");
+  const t = await Tournament.findOne({ _id: req.params.id, tenantId: member.tenantId });
+  if (!t) throw fail(404, "Tournament not found");
+  if (t.status !== "open" || (t.deadline && t.deadline < new Date()))
+    throw fail(400, "Registration is closed for this tournament");
+  if (t.entries.some((e) => String(e.memberId) === String(member._id)))
+    throw fail(409, "You are already registered");
+  if (t.maxEntries && t.entries.length >= t.maxEntries)
+    throw fail(400, "This tournament is full");
+  const category = String(req.body.category || "").slice(0, 60);
+  if (t.categories.length && !t.categories.includes(category))
+    throw fail(400, "Choose a category");
+  // entry fee: a pending invoice, paid by UPI screenshot or at the desk, exactly like a membership
+  let invoice = null;
+  if (t.entryFee > 0)
+    invoice = await createInvoice({
+      tenantId: member.tenantId,
+      branchId: member.branchId,
+      memberId: member._id,
+      items: [
+        {
+          kind: "other",
+          description: `${t.title} entry fee`,
+          quantity: 1,
+          unitPrice: t.entryFee,
+          gstPercent: 0,
+        },
+      ],
+      payNow: 0,
+      userId: member.userId,
+    });
+  t.entries.push({
+    memberId: member._id,
+    name: member.name,
+    phone: member.phone,
+    category,
+    note: String(req.body.note || "").slice(0, 300),
+    invoiceId: invoice?._id,
+  });
+  await t.save();
+  const upi = invoice ? await links.upiOf(member.tenantId) : null;
+  res.status(201).json({
+    success: true,
+    invoice,
+    upiUri: upi
+      ? links.upiUri(upi, invoice.totalAmount, `Invoice ${invoice.invoiceNumber}`)
+      : null,
+  });
+});
+
 module.exports = {
+  tournaments,
+  registerTournament,
+  claimProof,
   claimUpi,
   addFeedback,
   grantAccess,
+  provisionLogin,
   revokeAccess,
   overview,
   invoices,
   plans,
   addMeasurement,
   myBookings,
+  visits,
   sessions,
   book,
   classBookPaid,

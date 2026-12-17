@@ -80,6 +80,15 @@ const invoiceSchema = new mongoose.Schema(
     totalAmount: { type: Number, required: true },
     paidAmount: { type: Number, default: 0 },
     payments: [paymentSchema],
+    // member says "I paid": screenshot + amount, waits for the owner to confirm
+    paymentClaim: {
+      amount: Number,
+      screenshot: String,
+      utr: String, // typed by the member or read off the screenshot; matched against the owner's statement
+      ocrAmount: Number, // amount read off the screenshot (shown to the owner when it differs)
+      at: Date,
+      status: { type: String, enum: ["submitted", "rejected"] },
+    },
     paymentMethod: {
       type: String,
       enum: [

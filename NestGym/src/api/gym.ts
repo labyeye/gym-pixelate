@@ -134,6 +134,22 @@ export const gym = {
     summary: () => get('/dashboard/summary'),
     charts: () => get('/dashboard/charts'),
   },
+  staffSelf: {
+    me: () => get('/staff-attendance/me'),
+    profile: (month?: string) => get('/staff-attendance/profile-me', { month }),
+    leaves: () => get('/staff-leaves'),
+    allowance: () => get('/staff-leaves/allowance'),
+    checkIn: (f: FormData) =>
+      request<any>('/staff-attendance/check-in', { method: 'POST', body: f }),
+    checkOut: (f: FormData) =>
+      request<any>('/staff-attendance/check-out', { method: 'POST', body: f }),
+  },
+  attendance: {
+    saveProfile: (id: string, b: any) =>
+      request<any>(`/staff-attendance/profile/${id}`, json('PUT', b)),
+    enrollStaff: (f: FormData) =>
+      request<any>('/staff-attendance/enroll', { method: 'POST', body: f }),
+  },
   staff: {
     month: (month: string) => get('/staff-attendance', { month }),
     mark: (b: any) => post('/staff-attendance', b),

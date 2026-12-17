@@ -1,6 +1,8 @@
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { waDigits } from "@/lib/countries";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import { moduleOn } from "@/config/modules";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -52,6 +54,7 @@ import {
 } from "@/components/gym/ActionModals";
 import { printInvoice } from "@/components/gym/printInvoice";
 import { Modal as PModal } from "@/components/gym/kit";
+import SetPasswordModal from "@/components/gym/SetPasswordModal";
 import { KeyRound } from "lucide-react";
 import WalletPanel from "@/components/gym/WalletPanel";
 import PrivacyPanel from "@/components/gym/PrivacyPanel";
@@ -112,6 +115,14 @@ export default function MemberProfilePage() {
     null,
   );
   const [portal, setPortal] = useState<any>(null);
+  const [pwOpen, setPwOpen] = useState(false);
+  const { modules } = useAuth();
+  const visitsOn = moduleOn(modules, "memberAttendance");
+  const visits = useQuery({
+    queryKey: ["member-visits", id],
+    queryFn: () => gym.memberAtt.list({ memberId: id }),
+    enabled: visitsOn && tab === "visits",
+  });
 
   const { data, isLoading } = useQuery({
     queryKey: ["member-overview", id],
@@ -207,15 +218,7 @@ export default function MemberProfilePage() {
           </Btn>
           <Btn
             color="#0D9488"
-            onClick={async () => {
-              try {
-                const r = await gym.members.portalAccess(member._id);
-                setPortal(r.data);
-                refresh();
-              } catch (e: any) {
-                notify.error("Could not create login", e.message);
-              }
-            }}
+            onClick={() => setPwOpen(true)}
           >
             <KeyRound className="w-4 h-4" />{" "}
             {member.userId ? "Reset portal login" : "Portal login"}
@@ -275,6 +278,7 @@ export default function MemberProfilePage() {
           { id: "bills", label: "Invoices", count: invoices.length },
           { id: "progress", label: "Progress", count: measurements.length },
           { id: "train", label: "Training" },
+          ...(visitsOn ? [{ id: "visits", label: "Check-ins" }] : []),
           { id: "about", label: "About" },
         ]}
       />
@@ -562,6 +566,27 @@ export default function MemberProfilePage() {
         </div>
       )}
 
+      {tab === "visits" && (
+        <Panel title="Check-in records">
+          {(visits.data?.data || []).length === 0 ? (
+            <p className="text-xs font-bold text-black/40 uppercase">
+              No check-ins yet
+            </p>
+          ) : (
+            <ul className="divide-y divide-black/10 nb-list text-sm">
+              {visits.data.data.map((v: any) => (
+                <li key={v._id} className="py-1.5 flex justify-between gap-2">
+                  <b>{fmtDate(v.date)}</b>
+                  <span>
+                    {v.checkIn || "—"} – {v.checkOut || "—"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
+
       {tab === "about" && (
         <div className="grid lg:grid-cols-2 gap-4">
           <WalletPanel member={member} invoices={invoices} />
@@ -651,6 +676,23 @@ export default function MemberProfilePage() {
         onClose={() => {
           setPay(null);
           refresh();
+        }}
+      />
+      <SetPasswordModal
+        open={pwOpen}
+        optional
+        title={member.userId ? "Reset portal login" : "Portal login"}
+        subtitle={member.name}
+        onClose={() => setPwOpen(false)}
+        onSave={async (pw) => {
+          try {
+            const r = await gym.members.portalAccess(member._id, pw);
+            setPortal(r.data);
+            setPwOpen(false);
+            refresh();
+          } catch (e: any) {
+            notify.error("Could not set password", e.message);
+          }
         }}
       />
       <PModal

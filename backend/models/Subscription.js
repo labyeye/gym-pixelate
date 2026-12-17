@@ -110,18 +110,18 @@ const PLAN_PRICES_YEARLY = Object.fromEntries(
 
 // members: active members cap; branches; staff: user accounts (trainers, desk, accountants)
 const PLAN_LIMITS = {
-  trial: { members: 100, branches: 1, staff: 5 },
+  trial: { members: Infinity, branches: Infinity, staff: Infinity },
   starter: { members: 150, branches: 1, staff: 5 },
   growth: { members: 500, branches: 1, staff: 15 },
   pro: { members: 1500, branches: 3, staff: 40 },
-  nestgym: { members: 1500, branches: 3, staff: 40 },
+  nestgym: { members: Infinity, branches: Infinity, staff: Infinity },
   elite: { members: Infinity, branches: 10, staff: 150 },
   enterprise: { members: Infinity, branches: Infinity, staff: Infinity },
   professional: { members: 1500, branches: 3, staff: 40 },
   business: { members: Infinity, branches: 10, staff: 150 },
 };
 
-const TRIAL_DAYS = 14;
+const TRIAL_DAYS = 30;
 
 const Subscription = mongoose.model("Subscription", subscriptionSchema);
 

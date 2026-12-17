@@ -29,6 +29,7 @@ import {
   Pair,
 } from '../components/ui';
 import UpiSettings from '../components/UpiSettings';
+import AttendanceSettingsSheet from '../components/AttendanceSettingsSheet';
 import { showAlert } from '../components/AppAlert';
 
 const STAFF_ROLES = ['branch_manager', 'receptionist', 'trainer', 'accountant'];
@@ -148,11 +149,14 @@ export default function SettingsScreen() {
       notify.error('Save failed', e.message);
     }
   };
+  const [attPerson, setAttPerson] = useState<any>(null);
   const addStaff = async () => {
     try {
-      await usersAPI.create(staff);
-      notify.success('Staff invited');
+      const created: any = await usersAPI.create(staff);
+      notify.success('Staff invited', 'Set their attendance rules next');
       setStaffOpen(false);
+      if (created?.data?._id)
+        setAttPerson({ ...created.data, name: created.data.name || staff.name });
       setStaff({ name: '', email: '', password: '', role: 'receptionist' });
       users.reload();
     } catch (e: any) {
@@ -611,12 +615,18 @@ export default function SettingsScreen() {
           />
           <Select
             label="Role"
+            required
+            hint="Choose Trainer to add a trainer"
             options={STAFF_ROLES}
             value={staff.role}
             onChange={v => setStaff({ ...staff, role: v })}
           />
         </Pair>
       </Sheet>
+      <AttendanceSettingsSheet
+        person={attPerson}
+        onClose={() => setAttPerson(null)}
+      />
     </Screen>
   );
 }

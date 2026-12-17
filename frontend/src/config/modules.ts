@@ -12,6 +12,7 @@ import {
   UserCog,
   UserCheck,
   FolderLock,
+  Trophy,
   type LucideIcon,
 } from "lucide-react";
 
@@ -100,6 +101,13 @@ export const MODULES: GymModule[] = [
     paths: ["/vault"],
   },
   {
+    key: "tournaments",
+    label: "Tournaments",
+    desc: "Run gym events and let members register for them.",
+    icon: Trophy,
+    paths: ["/tournaments"],
+  },
+  {
     key: "trainerAttendance",
     label: "Trainer attendance & leave",
     desc: "Trainers check in / out and request leave; owner approves.",
@@ -133,6 +141,7 @@ const DEFAULT_OFF = [
   "personalTraining",
   "workoutDiet",
   "pos",
+  "tournaments",
   "coupons",
   "lockers",
 ];

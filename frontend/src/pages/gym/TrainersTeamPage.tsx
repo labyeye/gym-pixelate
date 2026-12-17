@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import SetPasswordModal from "@/components/gym/SetPasswordModal";
+import { PASSWORD_RULES } from "@/lib/passwordRules";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -110,6 +112,7 @@ export default function TrainersTeamPage() {
   const { can } = usePermission();
   const [open, setOpen] = useState<any>(null);
   const [assign, setAssign] = useState<any>(null);
+  const [pwOpen, setPwOpen] = useState(false);
   const [idPrint, setIdPrint] = useState<any[] | null>(null);
   const [member, setMember] = useState<any>(null);
   const [edit, setEdit] = useState<any>(null);
@@ -668,7 +671,8 @@ export default function TrainersTeamPage() {
                 onClick={save}
                 disabled={
                   !f.name ||
-                  (edit === "new" && (!f.email || f.password.length < 6))
+                  (edit === "new" &&
+                    (!f.email || !PASSWORD_RULES.every((r) => r.test(f.password))))
                 }
               >
                 Save trainer
@@ -696,6 +700,28 @@ export default function TrainersTeamPage() {
                 value={f.phone}
                 onChange={(v) => setF({ ...f, phone: v })}
               />
+              {edit !== "new" && edit && (
+                <div className="sm:col-span-2">
+                  <Btn light onClick={() => setPwOpen(true)}>
+                    Set login password
+                  </Btn>
+                  <SetPasswordModal
+                    open={pwOpen}
+                    title="Set password"
+                    subtitle={edit.name}
+                    onClose={() => setPwOpen(false)}
+                    onSave={async (password) => {
+                      try {
+                        await usersAPI.update(edit._id, { password });
+                        notify.success("Password updated", edit.name);
+                        setPwOpen(false);
+                      } catch (e: any) {
+                        notify.error("Could not set password", e.message);
+                      }
+                    }}
+                  />
+                </div>
+              )}
               {edit === "new" && (
                 <>
                   <TextInput
@@ -709,7 +735,7 @@ export default function TrainersTeamPage() {
                     label="Password"
                     type="password"
                     required
-                    hint="Min 6 characters"
+                    hint="8+ characters with upper, lower, number and special"
                     value={f.password}
                     onChange={(e: any) =>
                       setF({ ...f, password: e.target.value })

@@ -282,6 +282,56 @@ const addPayment = asyncHandler(async (req, res) => {
   res.json({ success: true, data: inv });
 });
 
+// Owner confirms (books the amount the member claimed) or rejects a member's payment screenshot.
+const decideClaim = asyncHandler(async (req, res) => {
+  const Invoice = require("../models/Invoice");
+  const inv = await Invoice.findOne({
+    _id: req.params.id,
+    tenantId: req.user.tenantId,
+  });
+  if (inv?.paymentClaim?.status !== "submitted")
+    throw fail(404, "No payment screenshot waiting on this invoice");
+  if (req.body.accept) {
+    const out = await require("../utils/paymentLinks").verifyClaim(
+      req.user.tenantId,
+      inv,
+      { userId: req.user._id, how: "Member UPI payment confirmed by owner" },
+    );
+    return res.json({ success: true, data: out });
+  }
+  inv.paymentClaim.status = "rejected";
+  await inv.save();
+  res.json({ success: true, data: inv });
+});
+
+// Owner uploads their UPI app / bank statement export: waiting member claims whose UTR + amount are in it get booked.
+const importStatement = asyncHandler(async (req, res) => {
+  if (!req.file) throw fail(400, "Choose the statement file (Excel, CSV or PDF)");
+  const rows = await require("../utils/paymentOcr").readStatement(
+    req.file.buffer,
+    req.file.originalname,
+    String(req.body.password || ""),
+  );
+  if (!rows.length)
+    throw fail(
+      422,
+      "No UPI transactions (12-digit UTR numbers) found in this file. Export the full statement from your UPI app or bank.",
+    );
+  const out = await require("../utils/paymentLinks").matchStatement(
+    req.user.tenantId,
+    rows,
+    { userId: req.user._id },
+  );
+  logActivity({
+    user: req.user,
+    action: "PAYMENT",
+    module: "Invoice",
+    description: `Imported UPI statement: ${out.verified.length} payment(s) verified, ${out.mismatched.length} to check`,
+    ip: req.ip,
+  });
+  res.json({ success: true, data: out });
+});
+
 const refund = asyncHandler(async (req, res) => {
   const { amount, method, reference, note } = req.body;
   const inv = await refundPayment(req.user.tenantId, req.params.id, {
@@ -403,6 +453,8 @@ module.exports = {
   createInvoice: createInvoiceHandler,
   addPayment,
   refund,
+  decideClaim,
+  importStatement,
   updateInvoice,
   cancelInvoice,
   deleteInvoice,

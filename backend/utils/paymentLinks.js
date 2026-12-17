@@ -107,6 +107,7 @@ async function sendDue(tenantId, now = new Date()) {
     tenantId,
     status: { $in: ["pending", "partial"] },
     memberId: { $ne: null },
+    "paymentClaim.status": { $ne: "submitted" }, // paid, waiting for the owner to verify: don't chase them
   }).limit(500);
   for (const inv of invoices) {
     if (!isOwing(inv)) continue;
@@ -213,41 +214,141 @@ async function details(token) {
   };
 }
 
+const UTR = /^\d{12}$/;
+
+/** True when this UTR is already booked or waiting on another invoice of this gym (a UTR pays one bill). */
+async function utrTaken(tenantId, utr, invoiceId) {
+  const other = await Invoice.findOne({
+    tenantId,
+    _id: { $ne: invoiceId },
+    $or: [
+      { "payments.idempotencyKey": `utr:${utr}` },
+      { "paymentClaim.utr": utr, "paymentClaim.status": "submitted" },
+    ],
+  }).select("_id");
+  return !!other;
+}
+
 /**
- * Member says "I paid by UPI" and gives the 12-digit UTR: the balance is booked right away (like a gateway),
- * so the owner has nothing to approve. A UTR can be used once per gym. If the money never arrived the owner
- * refunds that payment from the invoice (the note says it was member-reported).
- * ponytail: trusts the member's UTR (a plain UPI ID has no bank API); real verification needs a gateway.
+ * Member says "I paid by UPI" (screenshot and/or UTR). Nothing is booked yet: the claim waits until the owner
+ * imports their UPI app / bank statement (matchStatement) or confirms it by hand (verifyClaim).
  */
-async function claimUpi(tenantId, invoiceId, utr, { userId } = {}) {
-  utr = String(utr || "").replace(/\s/g, "");
-  if (!/^\d{12}$/.test(utr))
-    throw fail(
-      400,
-      "Enter the 12-digit UTR / UPI reference number from your payment app",
-    );
+async function submitClaim(
+  tenantId,
+  invoiceId,
+  { utr, amount, screenshot, ocrAmount } = {},
+) {
+  utr = utr ? String(utr).replace(/\s/g, "") : null;
+  if (utr && !UTR.test(utr))
+    throw fail(400, "Enter the 12-digit UTR / UPI reference number from your payment app");
   if (!(await upiOf(tenantId)))
     throw fail(400, "UPI payments are not set up for this gym");
   const inv = await Invoice.findOne({ _id: invoiceId, tenantId });
   if (!inv) throw fail(404, "Invoice not found");
-  const key = `utr:${utr}`;
-  const used = await Invoice.findOne({
-    tenantId,
-    "payments.idempotencyKey": key,
-  }).select("_id");
-  if (used && String(used._id) !== String(inv._id))
-    throw fail(409, "This UTR was already used for another payment");
-  if (used) return inv; // same claim sent twice
+  if (inv.paymentClaim?.status === "submitted" && utr && inv.paymentClaim.utr === utr)
+    return inv; // same claim sent twice
   if (!isOwing(inv)) throw fail(409, "Nothing is due on this invoice");
-  return recordPayment(tenantId, inv._id, {
-    amount: balanceOf(inv),
-    method: "upi",
-    reference: utr,
-    idempotencyKey: key,
-    userId,
-    note: "UPI paid, UTR given by member (auto-recorded). Refund it if the money did not reach you.",
-  });
+  if (utr && (await utrTaken(tenantId, utr, inv._id)))
+    throw fail(409, "This UTR was already used for another payment");
+  const due = balanceOf(inv);
+  amount = r2(Number(amount) || due);
+  if (!(amount > 0) || amount > due)
+    throw fail(400, `Enter the amount you paid (up to ₹${due})`);
+  inv.paymentClaim = {
+    amount,
+    utr: utr || undefined,
+    ocrAmount: ocrAmount || undefined,
+    screenshot: screenshot || undefined,
+    at: new Date(),
+    status: "submitted",
+  };
+  await inv.save();
+  return inv;
 }
+
+/** Books a waiting claim as a UPI payment (owner confirmed it, or the statement showed the money). */
+async function verifyClaim(tenantId, inv, { userId, amount, how }) {
+  const claim = inv.paymentClaim;
+  const out = await recordPayment(tenantId, inv._id, {
+    amount: Math.min(amount ?? claim.amount, balanceOf(inv)),
+    method: "upi",
+    reference: claim.utr || undefined,
+    idempotencyKey: claim.utr ? `utr:${claim.utr}` : undefined,
+    userId,
+    note: `${how}${claim.screenshot ? ` ${claim.screenshot}` : ""}`,
+  });
+  await Invoice.updateOne({ _id: inv._id }, { $unset: { paymentClaim: 1 } });
+  return out;
+}
+
+/**
+ * Owner imported a statement: every waiting claim whose UTR is in it as money received, with the same amount,
+ * is booked. Returns what happened to each waiting claim so the owner sees what is left to check.
+ */
+async function matchStatement(tenantId, rows, { userId } = {}) {
+  const byUtr = new Map();
+  for (const r of rows || []) {
+    if (!r?.utr) continue;
+    const prev = byUtr.get(r.utr);
+    if (!prev || (prev.credit !== true && r.credit === true)) byUtr.set(r.utr, r);
+  }
+  const claims = await Invoice.find({
+    tenantId,
+    "paymentClaim.status": "submitted",
+    status: { $in: ["pending", "partial"] },
+  }).populate("memberId", "name");
+  const out = { statementRows: byUtr.size, verified: [], mismatched: [], notFound: [], noUtr: [] };
+  for (const inv of claims) {
+    const c = inv.paymentClaim;
+    const item = {
+      invoiceId: inv._id,
+      invoiceNumber: inv.invoiceNumber,
+      member: inv.memberId?.name || "",
+      amount: c.amount,
+      utr: c.utr || null,
+    };
+    if (!c.utr) {
+      out.noUtr.push(item);
+      continue;
+    }
+    const row = byUtr.get(c.utr);
+    if (!row) {
+      out.notFound.push(item);
+      continue;
+    }
+    if (row.credit === false) {
+      out.mismatched.push({ ...item, reason: "Statement shows this UTR as money paid out, not received" });
+      continue;
+    }
+    const amounts = (row.amounts || []).map(Number);
+    if (!amounts.some((a) => Math.abs(a - c.amount) < 0.01)) {
+      out.mismatched.push({
+        ...item,
+        reason: amounts.length
+          ? `Statement shows ₹${amounts.join(" / ₹")}, member claimed ₹${c.amount}`
+          : "Amount not found next to this UTR in the statement",
+      });
+      continue;
+    }
+    try {
+      await verifyClaim(tenantId, inv, {
+        userId,
+        how: `UPI verified from statement import (UTR ${c.utr})`,
+      });
+      out.verified.push(item);
+    } catch (e) {
+      out.mismatched.push({ ...item, reason: e.message });
+    }
+  }
+  return out;
+}
+
+/** Older clients (mobile, public pay link) send only the UTR: same as a claim for the whole balance. */
+const claimUpi = async (tenantId, invoiceId, utr) => {
+  if (!UTR.test(String(utr || "").replace(/\s/g, "")))
+    throw fail(400, "Enter the 12-digit UTR / UPI reference number from your payment app");
+  return submitClaim(tenantId, invoiceId, { utr });
+};
 
 /** Public pay link: same thing, the link token is the credential. */
 async function claimLink(token, utr) {
@@ -255,17 +356,15 @@ async function claimLink(token, utr) {
   if (!link) throw fail(404, "Payment link not found");
   if (link.status === "expired")
     throw fail(410, "This payment link has expired");
-  const inv = await claimUpi(link.tenantId, link.invoiceId, utr);
-  if (!isOwing(inv) && link.status !== "paid") {
-    link.status = "paid";
-    link.paidAt = new Date();
-    await link.save();
-  }
-  return { status: isOwing(inv) ? "pending" : "paid" };
+  await claimUpi(link.tenantId, link.invoiceId, utr);
+  return { status: "verifying" }; // booked (and the link marked paid) once the owner verifies it
 }
 
 module.exports = {
   claimUpi,
+  submitClaim,
+  verifyClaim,
+  matchStatement,
   claimLink,
   ensureLink,
   shareMessage,
