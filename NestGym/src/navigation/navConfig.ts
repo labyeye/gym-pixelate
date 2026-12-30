@@ -26,6 +26,7 @@ import {
   Wrench,
   Trash2,
 } from 'lucide-react-native';
+import { Platform } from 'react-native';
 import { UserRole } from '../contexts/AuthContext';
 import { ModuleFlags, routeEnabled } from '../config/modules';
 
@@ -225,6 +226,8 @@ const groups: NavGroup[] = [
 const attendanceOn = (role: UserRole, modules?: ModuleFlags) =>
   (modules as any)?.[role === 'trainer' ? 'trainerAttendance' : 'staffAttendance'] === true;
 const routeOk = (role: UserRole, route: string, modules?: ModuleFlags) =>
+  // App Store 3.1.1: the iOS app must not show the gym's own NestGym plan
+  !(Platform.OS === 'ios' && route === 'Subscription') &&
   routeEnabled(modules, route) &&
   (route !== 'MyAttendance' || attendanceOn(role, modules));
 

@@ -17,7 +17,6 @@ import FadeInUp from '../components/motion/FadeInUp';
 import { canOpen } from './navConfig';
 import SecurityScreen from '../screens/SecurityScreen';
 import LoginScreen from '../screens/auth/LoginScreen';
-import RegisterScreen from '../screens/auth/RegisterScreen';
 import ForgotPasswordScreen from '../screens/auth/ForgotPasswordScreen';
 import IntroOnboardingScreen from '../screens/auth/IntroOnboardingScreen';
 import OnboardingScreen from '../screens/OnboardingScreen';
@@ -144,7 +143,7 @@ function Tabs() {
 export default function RootNavigator() {
   const { user, tenant, modules, isAuthenticated, isLoading } = useAuth();
   setUsageIdentity(user);
-  // new owners finish the onboarding wizard (gym details -> plan -> pay or trial) before anything else,
+  // new owners finish the onboarding wizard (gym details) before anything else,
   // then see the welcome page once
   const needsOnboarding =
     isAuthenticated &&
@@ -203,7 +202,6 @@ export default function RootNavigator() {
               component={IntroOnboardingScreen}
             />
             <Stack.Screen name="Login" component={LoginScreen} />
-            <Stack.Screen name="Register" component={RegisterScreen} />
             <Stack.Screen
               name="ForgotPassword"
               component={ForgotPasswordScreen}

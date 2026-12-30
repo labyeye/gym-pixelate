@@ -1,14 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { Linking, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { request } from '../api/api';
-import { WEB_APP_URL } from '../config/env';
 import { fmtCredits, useCreditBalance } from '../hooks/useCreditBalance';
 import { C, S } from '../theme';
 import { Btn, Loader, Panel, Screen, brut } from '../components/ui';
 import { fmtDate, fmtDateTime } from '../utils/format';
 
-// Top-ups are web-only: the app does not sell anything, it just shows the balance.
+// The app does not sell credits or link to where they are sold (App Store 3.1.1); it only shows the balance.
 const FILTERS = [
   { key: '', label: 'All' },
   { key: 'debit', label: 'Charged' },
@@ -75,8 +74,7 @@ export default function CreditsScreen() {
       <Screen title="WhatsApp Credits" back>
         <Panel title="Credits are not enabled">
           <Text style={S.body}>
-            WhatsApp messages to your members are included in your plan, so
-            there is nothing to top up.
+            WhatsApp messages to your members are not metered for this gym.
           </Text>
         </Panel>
       </Screen>
@@ -142,19 +140,13 @@ export default function CreditsScreen() {
               marginTop: 8,
             }}
           >
-            Running low. Top up so reminders don't stop.
+            Running low. Reminders stop at zero.
           </Text>
         ) : null}
         <Text style={[S.body, { marginTop: 8 }]}>
           {credits?.rates?.reminder ?? 0.2} credit per reminder or payment link,{' '}
           {credits?.rates?.birthday ?? 1} per birthday wish. OTPs are free.
         </Text>
-        <View style={{ marginTop: 12 }}>
-          <Btn
-            label="Add credits on web"
-            onPress={() => Linking.openURL(`${WEB_APP_URL}/credits`)}
-          />
-        </View>
       </View>
 
       <Text style={[S.h3, { marginBottom: 8 }]}>Usage</Text>

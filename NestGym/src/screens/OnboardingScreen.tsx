@@ -1,125 +1,19 @@
 import React, { useState } from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { payWithCashfree } from '../utils/cashfree';
-import { Check, ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from 'lucide-react-native';
 import { authAPI } from '../api/api';
-import { gym } from '../api/gym';
 import { useAuth } from '../contexts/AuthContext';
-import { useFetch } from '../hooks/useFetch';
-import { C, FONT, S } from '../theme';
-import { inr, titleCase } from '../utils/format';
+import { C, S } from '../theme';
 import { PhoneInput } from '../components/PhoneInput';
-import {
-  Btn,
-  Input,
-  Loader,
-  Row,
-  Rise,
-  Tabs,
-  brut,
-  notify,
-  ToastHost,
-} from '../components/ui';
+import { Btn, Input, brut, notify, ToastHost } from '../components/ui';
 import FadeInUp from '../components/motion/FadeInUp';
-import Pop from '../components/motion/Pop';
 
 const logoLong = require('../assets/logo_long.png');
 
-type Step = 'gym' | 'plan' | 'payment';
-const STEPS: { id: Step; label: string }[] = [
-  { id: 'gym', label: 'Gym' },
-  { id: 'plan', label: 'Plan' },
-  { id: 'payment', label: 'Payment' },
-];
-const CYCLES = [{ id: 'yearly', label: 'Yearly', months: 12, off: 0 }];
-const ORDER = ['nestgym'];
-const rupees = (paise: number) => inr(Math.round(paise / 100));
-
-function StepBar({ current }: { current: Step }) {
-  const idx = STEPS.findIndex(s => s.id === current);
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'flex-start',
-        marginBottom: 22,
-      }}
-    >
-      {STEPS.map((s, i) => {
-        const done = i < idx;
-        const active = i === idx;
-        return (
-          <View
-            key={s.id}
-            style={{ flexDirection: 'row', alignItems: 'flex-start' }}
-          >
-            <View style={{ alignItems: 'center', width: 64 }}>
-              <Pop key={`${s.id}-${active}`}>
-                <View
-                  style={{
-                    width: 34,
-                    height: 34,
-                    borderWidth: 2,
-                    borderColor: C.black,
-                    borderRadius: 8,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: done
-                      ? C.primary
-                      : active
-                        ? C.secondary
-                        : C.white,
-                  }}
-                >
-                  {done ? (
-                    <Check size={16} color="#fff" />
-                  ) : (
-                    <Text
-                      style={{
-                        fontFamily: FONT.bold,
-                        color: active ? '#fff' : '#9CA3AF',
-                      }}
-                    >
-                      {i + 1}
-                    </Text>
-                  )}
-                </View>
-              </Pop>
-              <Text
-                style={{
-                  fontFamily: FONT.bold,
-                  fontSize: 9,
-                  textTransform: 'uppercase',
-                  marginTop: 4,
-                  color: active ? C.secondary : done ? C.primary : '#9CA3AF',
-                }}
-              >
-                {s.label}
-              </Text>
-            </View>
-            {i < STEPS.length - 1 && (
-              <View
-                style={{
-                  width: 28,
-                  height: 2,
-                  marginTop: 16,
-                  backgroundColor: i < idx ? C.primary : '#E5E7EB',
-                }}
-              />
-            )}
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-// Same wizard as NestHR / the web app: gym details -> plan -> Cashfree payment (or start the free trial).
+// First login of a new gym owner: gym details, then straight into the app. Signup and plans live on the web.
 export default function OnboardingScreen() {
   const { user, logout, completeOnboarding } = useAuth();
-  const [step, setStep] = useState<Step>('gym');
   const [form, setForm] = useState({
     name: '',
     email: user?.email || '',
@@ -129,14 +23,6 @@ export default function OnboardingScreen() {
     pan: '',
   });
   const [saving, setSaving] = useState(false);
-  const [cycle, setCycle] = useState('yearly');
-  const [planKey, setPlanKey] = useState('nestgym');
-  const [paying, setPaying] = useState(false);
-  const plansRes = useFetch(() => gym.billing.plans(), []);
-  const plans: any = (plansRes.data as any)?.data || {};
-  const months = CYCLES.find(c => c.id === cycle)!.months;
-  const plan = plans[planKey];
-  const total: number | undefined = plan?.prices?.[cycle];
   const set = (k: keyof typeof form) => (v: string) =>
     setForm(f => ({ ...f, [k]: v }));
 
@@ -144,49 +30,12 @@ export default function OnboardingScreen() {
     try {
       setSaving(true);
       await authAPI.onboarding(form);
-      setStep('plan');
+      const r = await completeOnboarding();
+      if (!r.success) throw new Error(r.error || 'Could not finish setup');
     } catch (e: any) {
       notify.error('Could not save', e.message);
     } finally {
       setSaving(false);
-    }
-  };
-
-  const finish = async () => {
-    const r = await completeOnboarding();
-    if (!r.success) throw new Error(r.error || 'Could not finish setup');
-  };
-
-  const startTrial = async () => {
-    try {
-      await finish();
-    } catch (e: any) {
-      notify.error('Could not start trial', e.message);
-    }
-  };
-
-  const pay = async () => {
-    try {
-      setPaying(true);
-      const o: any = await gym.billing.cashfreeOrder({
-        plan: planKey,
-        billingCycle: cycle,
-      });
-      const d = o.data;
-      if ((await payWithCashfree(d)) === 'cancelled') return;
-      await gym.billing.cashfreeVerify({ orderId: d.orderId });
-      notify.success(
-        'Payment successful',
-        'Your plan is active. Welcome to NestGym!',
-      );
-      await finish();
-    } catch (e: any) {
-      // closing the checkout window rejects with a code/description, not an Error
-      const msg = e?.description || e?.message || 'Please try again.';
-      if (!/cancel/i.test(String(msg)))
-        notify.error('Could not complete payment', String(msg));
-    } finally {
-      setPaying(false);
     }
   };
 
@@ -220,255 +69,65 @@ export default function OnboardingScreen() {
         contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
         keyboardShouldPersistTaps="handled"
       >
-        <StepBar current={step} />
-
-        {step === 'gym' && (
-          <FadeInUp key="gym" distance={18}>
-            <Text style={[S.h1, { textAlign: 'center' }]}>Set up your gym</Text>
-            <Text style={[S.small, { textAlign: 'center', marginBottom: 16 }]}>
-              Your business details. These appear on member invoices.
-            </Text>
-            <View style={brut({ backgroundColor: C.white, padding: 16 })}>
-              <Input
-                label="Gym name"
-                required
-                value={form.name}
-                onChangeText={set('name')}
-                placeholder="Iron Paradise Fitness"
-              />
-              <Input
-                label="Gym email"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                value={form.email}
-                onChangeText={set('email')}
-                placeholder="gym@example.com"
-              />
-              <PhoneInput
-                label="Phone"
-                required
-                value={form.phone}
-                onChange={set('phone')}
-              />
-              <Input
-                label="Address"
-                multiline
-                value={form.address}
-                onChangeText={set('address')}
-                placeholder="Street, area, city"
-              />
-              <Input
-                label="GST number"
-                autoCapitalize="characters"
-                maxLength={15}
-                value={form.gst}
-                onChangeText={v => set('gst')(v.toUpperCase())}
-                placeholder="27AABCT1234A1Z5"
-              />
-              <Input
-                label="PAN number"
-                autoCapitalize="characters"
-                maxLength={10}
-                value={form.pan}
-                onChangeText={v => set('pan')(v.toUpperCase())}
-                placeholder="AAAAA0000A"
-              />
-              <Btn
-                label="Continue to plans"
-                busy={saving}
-                disabled={form.name.trim().length < 2 || !form.phone}
-                onPress={saveDetails}
-                icon={<ChevronRight size={16} color="#fff" />}
-              />
-            </View>
-          </FadeInUp>
-        )}
-
-        {step === 'plan' && (
-          <FadeInUp key="plan" distance={18}>
-            <Text style={[S.h1, { textAlign: 'center' }]}>
-              Choose your plan
-            </Text>
-            <Text style={[S.small, { textAlign: 'center', marginBottom: 14 }]}>
-              One simple yearly plan. Price excludes 18% GST.
-            </Text>
-            <Tabs
-              fill
-              value={cycle}
-              onChange={setCycle}
-              tabs={CYCLES.map(c => ({
-                id: c.id,
-                label: c.off ? `${c.label} -${c.off}%` : c.label,
-              }))}
+        <FadeInUp key="gym" distance={18}>
+          <Text style={[S.h1, { textAlign: 'center' }]}>Set up your gym</Text>
+          <Text style={[S.small, { textAlign: 'center', marginBottom: 16 }]}>
+            Your business details. These appear on member invoices.
+          </Text>
+          <View style={brut({ backgroundColor: C.white, padding: 16 })}>
+            <Input
+              label="Gym name"
+              required
+              value={form.name}
+              onChangeText={set('name')}
+              placeholder="Iron Paradise Fitness"
             />
-            {plansRes.loading && !plansRes.data ? (
-              <Loader />
-            ) : (
-              ORDER.filter(k => plans[k]).map((k, i) => {
-                const p = plans[k];
-                const on = planKey === k;
-                const t = p.prices?.[cycle];
-                return (
-                  <Rise key={k} index={i}>
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      onPress={() => setPlanKey(k)}
-                      style={brut({
-                        backgroundColor: C.white,
-                        padding: 14,
-                        marginBottom: 12,
-                        borderColor: on ? C.primary : C.black,
-                        borderRightColor: on ? C.primary : '#0A0A0A',
-                        borderBottomColor: on ? C.primary : '#0A0A0A',
-                      })}
-                    >
-                      <View style={S.rowBetween}>
-                        <Text style={S.h2}>{p.name}</Text>
-                        {on ? (
-                          <Check size={20} color={C.primary} />
-                        ) : p.popular ? (
-                          <Text
-                            style={[
-                              S.label,
-                              { color: C.secondary, fontSize: 10 },
-                            ]}
-                          >
-                            Popular
-                          </Text>
-                        ) : null}
-                      </View>
-                      <Text style={[S.small, { marginBottom: 6 }]}>
-                        {p.members == null
-                          ? 'Unlimited members'
-                          : `Up to ${p.members} members`}
-                      </Text>
-                      {t != null && (
-                        <Text
-                          style={{
-                            fontFamily: FONT.bold,
-                            fontSize: 24,
-                            color: C.primary,
-                          }}
-                        >
-                          {rupees(t)}
-                          <Text style={[S.small, { fontSize: 12 }]}>
-                            {' '}
-                            /year
-                          </Text>
-                        </Text>
-                      )}
-                      {t != null && (
-                        <Text style={S.small}>
-                          + 18% GST = {rupees(Math.round(t * 1.18))}
-                        </Text>
-                      )}
-                      {(p.features || []).slice(0, 4).map((f: string) => (
-                        <View
-                          key={f}
-                          style={{ flexDirection: 'row', gap: 6, marginTop: 5 }}
-                        >
-                          <Check
-                            size={12}
-                            color={C.primary}
-                            style={{ marginTop: 3 }}
-                          />
-                          <Text style={[S.small, { flex: 1, color: C.black }]}>
-                            {f}
-                          </Text>
-                        </View>
-                      ))}
-                    </TouchableOpacity>
-                  </Rise>
-                );
-              })
-            )}
+            <Input
+              label="Gym email"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={form.email}
+              onChangeText={set('email')}
+              placeholder="gym@example.com"
+            />
+            <PhoneInput
+              label="Phone"
+              required
+              value={form.phone}
+              onChange={set('phone')}
+            />
+            <Input
+              label="Address"
+              multiline
+              value={form.address}
+              onChangeText={set('address')}
+              placeholder="Street, area, city"
+            />
+            <Input
+              label="GST number"
+              autoCapitalize="characters"
+              maxLength={15}
+              value={form.gst}
+              onChangeText={v => set('gst')(v.toUpperCase())}
+              placeholder="27AABCT1234A1Z5"
+            />
+            <Input
+              label="PAN number"
+              autoCapitalize="characters"
+              maxLength={10}
+              value={form.pan}
+              onChangeText={v => set('pan')(v.toUpperCase())}
+              placeholder="AAAAA0000A"
+            />
             <Btn
-              label="Continue to payment"
-              disabled={!plan}
-              onPress={() => setStep('payment')}
+              label="Finish setup"
+              busy={saving}
+              disabled={form.name.trim().length < 2 || !form.phone}
+              onPress={saveDetails}
               icon={<ChevronRight size={16} color="#fff" />}
             />
-            <TouchableOpacity
-              onPress={() => setStep('gym')}
-              style={{ alignItems: 'center', marginTop: 14 }}
-            >
-              <Text style={[S.label, { color: '#6B7280' }]}>← Back</Text>
-            </TouchableOpacity>
-          </FadeInUp>
-        )}
-
-        {step === 'payment' && (
-          <FadeInUp key="payment" distance={18}>
-            <Text style={[S.h1, { textAlign: 'center' }]}>Confirm & pay</Text>
-            <Text style={[S.small, { textAlign: 'center', marginBottom: 16 }]}>
-              A secure Cashfree window will open to complete your payment.
-            </Text>
-            <View
-              style={brut({
-                backgroundColor: C.white,
-                padding: 16,
-                marginBottom: 14,
-              })}
-            >
-              <Text style={[S.label, { marginBottom: 8 }]}>Order summary</Text>
-              <Row k="Plan" v={`NestGym ${titleCase(planKey)}`} bold />
-              <Row
-                k="Members"
-                v={
-                  plan?.members == null ? 'Unlimited' : `Up to ${plan.members}`
-                }
-              />
-              <Row k="Term" v={CYCLES.find(c => c.id === cycle)?.label} />
-              {total != null && <Row k="Price" v={rupees(total)} />}
-              {total != null && (
-                <Row k="GST (18%)" v={rupees(Math.round(total * 0.18))} />
-              )}
-              <View
-                style={{
-                  borderTopWidth: 2,
-                  borderTopColor: C.black,
-                  marginTop: 8,
-                  paddingTop: 8,
-                }}
-              >
-                <Row
-                  k="Total (incl. GST)"
-                  v={total != null ? rupees(Math.round(total * 1.18)) : '—'}
-                  bold
-                  color={C.primary}
-                />
-              </View>
-            </View>
-            <Btn
-              label={`Pay ${
-                total != null ? rupees(Math.round(total * 1.18)) : ''
-              } via Cashfree`}
-              busy={paying}
-              disabled={total == null}
-              onPress={pay}
-            />
-            <Text style={[S.small, { textAlign: 'center', marginTop: 10 }]}>
-              Secured by Cashfree · PCI-DSS compliant
-            </Text>
-            <TouchableOpacity
-              onPress={() => setStep('plan')}
-              style={{ alignItems: 'center', marginTop: 14 }}
-            >
-              <Text style={[S.label, { color: '#6B7280' }]}>
-                ← Back to plan selection
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={startTrial}
-              disabled={paying}
-              style={{ alignItems: 'center', marginTop: 12 }}
-            >
-              <Text style={[S.label, { color: C.primary }]}>
-                Not ready? Start the free trial instead
-              </Text>
-            </TouchableOpacity>
-          </FadeInUp>
-        )}
+          </View>
+        </FadeInUp>
       </ScrollView>
       <ToastHost />
     </SafeAreaView>

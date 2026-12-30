@@ -50,12 +50,6 @@ interface AuthCtx {
   /** optional modules the owner switched on/off in Settings (missing key = on) */
   modules: Record<string, boolean> | null;
   setModules: (m: Record<string, boolean>) => void;
-  register: (b: {
-    name: string;
-    email: string;
-    password: string;
-    phone?: string;
-  }) => Promise<Result>;
   completeOnboarding: () => Promise<Result>;
   login: (
     email: string,
@@ -111,7 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const finish = async (res: any): Promise<Result> => {
     const { token, tenant: t, ...u } = res.data;
     await setToken(token);
-    // the login / register screens show the Terms + Privacy links, so signing in counts as accepting them
+    // the login screen shows the Terms + Privacy links, so signing in counts as accepting them
     request('/legal/accept', { method: 'POST' }).catch(() => {});
     setUser(mapUser(u));
     setTenant(t || null);
@@ -158,24 +152,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const register = useCallback(
-    async (b: {
-      name: string;
-      email: string;
-      password: string;
-      phone?: string;
-    }) => {
-      try {
-        return await finish(
-          await authAPI.register({ ...b, email: b.email.trim().toLowerCase() }),
-        );
-      } catch (e: any) {
-        return { success: false, error: e.message || 'Registration failed.' };
-      }
-    },
-    [],
-  );
-
   const completeOnboarding = useCallback(async () => {
     try {
       await authAPI.onboarding({ complete: true });
@@ -221,7 +197,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         modules,
         setModules,
-        register,
         completeOnboarding,
         login,
         completeLogin,

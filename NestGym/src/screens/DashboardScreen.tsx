@@ -16,7 +16,7 @@ import { isManager, useAuth } from '../contexts/AuthContext';
 import { useFetch } from '../hooks/useFetch';
 import { C, FONT, S } from '../theme';
 import { inr } from '../utils/format';
-import { Empty, Loader, Panel, brut } from '../components/ui';
+import { Empty, Loader, Panel } from '../components/ui';
 import RangeChart from '../components/common/RangeChart';
 import { canOpen } from '../navigation/navConfig';
 import AppHeader from '../components/common/AppHeader';
@@ -25,7 +25,7 @@ import AnimatedNumber from '../components/motion/AnimatedNumber';
 
 export default function DashboardScreen() {
   const nav = useNavigation<any>();
-  const { user, tenant, modules } = useAuth();
+  const { user, modules } = useAuth();
   const manager = isManager(user);
   const money =
     !!user && ['gym_owner', 'branch_manager', 'accountant'].includes(user.role);
@@ -57,12 +57,6 @@ export default function DashboardScreen() {
   const ch = charts.data?.data || {};
   const today = new Date().getDate();
   const birthdays = (bday.data?.data || []).filter((m: any) => m.day === today);
-  const daysLeft = tenant?.planExpiresAt
-    ? Math.ceil(
-        (new Date(tenant.planExpiresAt).getTime() - Date.now()) / 86400000,
-      )
-    : null;
-
   const List = ({
     items,
     empty,
@@ -190,23 +184,6 @@ export default function DashboardScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        {tenant?.plan === 'trial' && user?.role === 'gym_owner' && (
-          <TouchableOpacity
-            onPress={() => nav.navigate('Subscription')}
-            style={brut({
-              backgroundColor: '#FFF1E6',
-              padding: 12,
-              marginBottom: 14,
-            })}
-          >
-            <Text style={S.body}>
-              Free trial
-              {daysLeft != null ? `: ${Math.max(0, daysLeft)} days left` : ''} —
-              pick a plan to keep your data flowing →
-            </Text>
-          </TouchableOpacity>
-        )}
-
         <Text style={styles.sectionLabel}>Overview</Text>
         {/* NestHR-style single "today" card: tabs switch which number shows */}
         <FadeInUp delay={0} style={styles.todayTabsCard}>

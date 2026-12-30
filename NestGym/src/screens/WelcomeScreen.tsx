@@ -76,9 +76,7 @@ export default function WelcomeScreen({ onDone }: { onDone: () => void }) {
                       textTransform: 'uppercase',
                     }}
                   >
-                    {tenant?.plan === 'trial'
-                      ? 'Free trial started'
-                      : 'Subscription active'}
+                    Setup complete
                   </Text>
                   <Text
                     style={{
@@ -153,7 +151,7 @@ export default function WelcomeScreen({ onDone }: { onDone: () => void }) {
             { marginTop: 22, marginBottom: 10, color: '#9CA3AF', fontSize: 10 },
           ]}
         >
-          Everything included in your plan
+          Everything in your workspace
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
           {FEATURES.map(({ icon: Icon, label, color }, i) => (

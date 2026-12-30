@@ -154,7 +154,12 @@ export async function request<T = any>(
       }
       if (res.status === 403 && data.code === 'TERMS_REQUIRED') announceTerms();
       if (isRefundMessage(data.message)) announceRefund(data.message);
-      const err: any = new Error(data.message || statusMsg(res.status));
+      // the server's text says "Upgrade your NestGym plan", which the App Store does not allow in the app (3.1.1)
+      const message = String(data.message || '').replace(
+        / ?Upgrade your NestGym plan[^.]*\./i,
+        '',
+      );
+      const err: any = new Error(message || statusMsg(res.status));
       err.status = res.status;
       throw err;
     }
@@ -316,13 +321,6 @@ export const authAPI = {
     request('/auth/sessions/' + id, { method: 'DELETE' }),
   removeOtherSessions: () =>
     request('/auth/sessions/others', { method: 'DELETE' }),
-  register: (b: {
-    name: string;
-    email: string;
-    password: string;
-    phone?: string;
-    companyName?: string;
-  }) => request('/auth/register', { method: 'POST', body: JSON.stringify(b) }),
   /** onboarding wizard: saves the gym's details; { complete: true } unlocks the app */
   onboarding: (b: Record<string, unknown>) =>
     request('/auth/onboarding', { method: 'POST', body: JSON.stringify(b) }),

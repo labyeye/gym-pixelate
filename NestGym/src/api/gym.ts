@@ -158,8 +158,6 @@ export const gym = {
   billing: {
     plans: () => get('/billing/plans'),
     subscription: () => get('/billing/subscription'),
-    cashfreeOrder: (b: any) => post('/billing/cashfree/create-order', b),
-    cashfreeVerify: (b: any) => post('/billing/cashfree/verify', b),
   },
   portal: {
     get: (u: string) => get(`/portal${u}`),

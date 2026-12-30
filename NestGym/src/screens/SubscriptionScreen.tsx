@@ -1,14 +1,12 @@
-import React, { useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import React from 'react';
+import { Text, View } from 'react-native';
 import { gym } from '../api/gym';
 import { request } from '../api/api';
-import { WEB_APP_URL } from '../config/env';
 import { useAuth } from '../contexts/AuthContext';
 import { useFetch } from '../hooks/useFetch';
 import { C, S } from '../theme';
 import { fmtDate, titleCase } from '../utils/format';
 import {
-  Btn,
   Empty,
   Loader,
   Panel,
@@ -17,9 +15,6 @@ import {
   Screen,
   StatCard,
   StatGrid,
-  Tabs,
-  brut,
-  RCard,
 } from '../components/ui';
 import {
   CalendarClock as StatCalendarClock,
@@ -28,19 +23,9 @@ import {
   ShieldCheck as StatShieldCheck,
 } from 'lucide-react-native';
 
-const CYCLES = [
-  { id: 'monthly', label: 'Monthly', months: 1, off: 0 },
-  { id: 'quarterly', label: 'Quarterly', months: 3, off: 10 },
-  { id: 'half_yearly', label: '6 months', months: 6, off: 20 },
-  { id: 'yearly', label: 'Yearly', months: 12, off: 30 },
-];
-const ORDER = ['starter', 'growth', 'pro', 'elite', 'enterprise'];
-const rupees = (paise: number) =>
-  '₹' + Math.round(paise / 100).toLocaleString('en-IN');
-
+// Read-only: plans are not sold inside the app (hidden on iOS, see navConfig).
 export default function SubscriptionScreen() {
   const { refreshTenant } = useAuth();
-  const [cycle, setCycle] = useState('yearly');
   const plansRes = useFetch(() => gym.billing.plans(), []);
   const subRes = useFetch(() => gym.billing.subscription(), []);
   const invRes = useFetch(() => request<any>('/billing/invoices'), []);
@@ -169,103 +154,6 @@ export default function SubscriptionScreen() {
           )}
         </Panel>
       )}
-
-      <Text style={[S.label, { marginBottom: 8 }]}>Plans</Text>
-      <Tabs
-        value={cycle}
-        onChange={setCycle}
-        tabs={CYCLES.map(c => ({
-          id: c.id,
-          label: c.off ? `${c.label} −${c.off}%` : c.label,
-        }))}
-      />
-      {ORDER.filter(k => plans[k]).map(k => {
-        const p = plans[k];
-        const months = CYCLES.find(c => c.id === cycle)!.months;
-        const total = p.prices?.[cycle];
-        return (
-          <RCard
-            key={k}
-            style={brut({
-              backgroundColor: C.white,
-              padding: 14,
-              marginBottom: 14,
-              borderRightColor: p.popular ? C.secondary : '#0A0A0A',
-              borderBottomColor: p.popular ? C.secondary : '#0A0A0A',
-            })}
-          >
-            <View style={S.rowBetween}>
-              <Text style={S.h2}>{p.name}</Text>
-              {current === k ? (
-                <Pill value="current" tone="green" />
-              ) : p.popular ? (
-                <Pill value="popular" tone="orange" />
-              ) : null}
-            </View>
-            <Text style={S.small}>
-              {p.members == null && !p.custom
-                ? 'Unlimited members'
-                : p.members
-                  ? `Up to ${p.members} members`
-                  : 'Multi-branch chains'}
-            </Text>
-            {total != null ? (
-              <View style={{ marginVertical: 8 }}>
-                <Text
-                  style={{
-                    fontFamily: 'DMSans-Bold',
-                    fontSize: 26,
-                    color: C.black,
-                  }}
-                >
-                  {rupees(total / months)}
-                  <Text style={S.small}> /mo</Text>
-                </Text>
-                <Text style={S.small}>
-                  {months > 1
-                    ? `${rupees(
-                        total,
-                      )} billed every ${months} months · excl. GST`
-                    : 'excl. GST'}
-                </Text>
-              </View>
-            ) : (
-              <Text style={[S.h1, { marginVertical: 8 }]}>Custom</Text>
-            )}
-            {p.features.map((f: string) => (
-              <Text key={f} style={[S.body, { fontSize: 13, marginBottom: 2 }]}>
-                ✓ {f}
-              </Text>
-            ))}
-            <Text style={[S.label, { marginTop: 8 }]}>
-              {p.limits?.branches == null ? '∞' : p.limits.branches} branch
-              {p.limits?.branches === 1 ? '' : 'es'} ·{' '}
-              {p.limits?.staff == null ? '∞' : p.limits.staff} staff
-            </Text>
-          </RCard>
-        );
-      })}
-
-      <Panel title="Change or renew plan">
-        <Text style={[S.body, { marginBottom: 10 }]}>
-          Plan payments are made on the NestGym web dashboard. Sign in there
-          with the same account to upgrade or renew.
-        </Text>
-        <Btn
-          label="Open web dashboard"
-          onPress={() => Linking.openURL(`${WEB_APP_URL}/subscription`)}
-        />
-        <View style={{ height: 8 }} />
-        <Btn
-          light
-          label="Talk to sales"
-          onPress={() =>
-            Linking.openURL(
-              'mailto:sales@pixelatenest.com?subject=NestGym%20Enterprise',
-            )
-          }
-        />
-      </Panel>
 
       <Panel title="Payment history">
         {(invRes.data?.data || []).length === 0 ? (

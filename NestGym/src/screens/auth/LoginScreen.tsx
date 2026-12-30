@@ -538,14 +538,6 @@ export default function LoginScreen({ navigation }: any) {
                 </View>
               </View>
 
-              <TouchableOpacity
-                style={styles.forgotBtn}
-                onPress={() => navigation.navigate('Register')}
-              >
-                <Text style={styles.forgotText}>
-                  New to NestGym? Create an account
-                </Text>
-              </TouchableOpacity>
             </>
           )}
         </>
