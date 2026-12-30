@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import { setLoadError, useRouteKey } from '../utils/loadErrors';
 
 /**
  * Tiny data-fetching hook (the web app uses react-query). Refetches when
@@ -14,6 +15,7 @@ export function useFetch<T = any>(
   const [data, setData] = useState<T | undefined>();
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState('');
+  const [status, setStatus] = useState<number | undefined>();
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const seq = useRef(0);
@@ -28,7 +30,10 @@ export function useFetch<T = any>(
         setError('');
       }
     } catch (e: any) {
-      if (id === seq.current) setError(e.message || 'Failed to load');
+      if (id === seq.current) {
+        setStatus(e.status);
+        setError(e.message || 'Failed to load');
+      }
     } finally {
       if (id === seq.current) setLoading(false);
     }
@@ -38,6 +43,21 @@ export function useFetch<T = any>(
     if (enabled) reload();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, ...deps]);
+
+  // 401 signs the user out; 403 / 404 mean "not for this user" or "nothing there", not a failed load
+  const route = useRouteKey();
+  const slot = useRef({}).current;
+  const failed =
+    enabled && !!error && ![401, 403, 404].includes(status as number);
+  const noData = data === undefined;
+  useEffect(() => {
+    setLoadError(
+      route,
+      slot,
+      failed ? { message: error, noData, retry: reload } : null,
+    );
+    return () => setLoadError(route, slot, null);
+  }, [route, slot, failed, error, noData, reload]);
 
   const first = useRef(true);
   useFocusEffect(

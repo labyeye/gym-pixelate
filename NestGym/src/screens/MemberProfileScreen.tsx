@@ -20,6 +20,11 @@ import {
   PaymentSheet,
   SellMembershipSheet,
 } from '../components/gymSheets';
+import CompactRow, {
+  RowValue,
+  TableFoot,
+  TableHead,
+} from '../components/DetailsReveal';
 import { Spark } from '../components/charts';
 import {
   Btn,
@@ -224,125 +229,107 @@ export default function MemberProfileScreen() {
         (memberships.length === 0 ? (
           <Empty text="No memberships yet" />
         ) : (
-          memberships.map((m: any) => (
-            <RCard key={m._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3}>
-                    {m.planName}
-                    {m.isRenewal ? ' · Renewal' : ''}
-                  </Text>
-                  <Text style={S.small}>
-                    {fmtDate(m.startDate)} → {fmtDate(m.endDate)}
-                    {m.freezeDaysUsed ? ` · ${m.freezeDaysUsed}d frozen` : ''}
-                  </Text>
-                </View>
-                <Pill value={m.status} />
-              </View>
-              <Row k="Billed" v={inr(m.totalAmount)} />
-              <Row k="Paid" v={inr(m.paidAmount)} />
-              {m.dueAmount > 0 && (
-                <Row k="Due" v={inr(m.dueAmount)} color={C.danger} bold />
-              )}
-              <View
-                style={{
-                  flexDirection: 'row',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                  marginTop: 10,
-                }}
-              >
-                {(LIVE.includes(m.status) || m.status === 'expired') && (
-                  <Btn
-                    small
-                    label="Renew"
-                    onPress={() => setSell({ mode: 'renew', membership: m })}
-                  />
-                )}
-                {m.status === 'active' && (
-                  <Btn
-                    small
-                    light
-                    label="Upgrade"
-                    onPress={() => setSell({ mode: 'upgrade', membership: m })}
-                  />
-                )}
-                {m.status === 'active' && (
-                  <Btn
-                    small
-                    light
-                    label="Freeze"
-                    onPress={() => setAct({ m, a: 'freeze' })}
-                  />
-                )}
-                {m.status === 'frozen' && (
-                  <Btn
-                    small
-                    light
-                    label="Unfreeze"
-                    onPress={() =>
-                      run(() => gym.memberships.unfreeze(m._id), 'Unfrozen')
-                    }
-                  />
-                )}
-                {m.status === 'active' && (
-                  <Btn
-                    small
-                    light
-                    label="Transfer"
-                    onPress={() => setAct({ m, a: 'transfer' })}
-                  />
-                )}
-                {LIVE.includes(m.status) && (
-                  <Btn
-                    small
-                    danger
-                    label="Cancel"
-                    onPress={() => setAct({ m, a: 'cancel' })}
-                  />
-                )}
-              </View>
-            </RCard>
-          ))
+          <>
+            <TableHead label="Plan" />
+            {memberships.map((m: any) => (
+              <CompactRow
+                key={m._id}
+                title={`${m.planName}${m.isRenewal ? ' · Renewal' : ''}`}
+                sub={`Till ${fmtDate(m.endDate)}`}
+                status={<Pill value={m.status} />}
+                actions={[
+                  {
+                    label: 'Renew',
+                    hidden: !(LIVE.includes(m.status) || m.status === 'expired'),
+                    onPress: () => setSell({ mode: 'renew', membership: m }),
+                  },
+                  {
+                    label: 'Upgrade',
+                    hidden: m.status !== 'active',
+                    onPress: () => setSell({ mode: 'upgrade', membership: m }),
+                  },
+                  {
+                    label: 'Freeze',
+                    hidden: m.status !== 'active',
+                    onPress: () => setAct({ m, a: 'freeze' }),
+                  },
+                  {
+                    label: 'Unfreeze',
+                    hidden: m.status !== 'frozen',
+                    onPress: () =>
+                      run(() => gym.memberships.unfreeze(m._id), 'Unfrozen'),
+                  },
+                  {
+                    label: 'Transfer',
+                    hidden: m.status !== 'active',
+                    onPress: () => setAct({ m, a: 'transfer' }),
+                  },
+                  {
+                    label: 'Cancel membership',
+                    color: C.danger,
+                    hidden: !LIVE.includes(m.status),
+                    onPress: () => setAct({ m, a: 'cancel' }),
+                  },
+                ]}
+                rows={[
+                  ['Start date', fmtDate(m.startDate)],
+                  ['End date', fmtDate(m.endDate)],
+                  ['Billed', inr(m.totalAmount)],
+                  ['Paid', inr(m.paidAmount)],
+                  [
+                    'Due',
+                    m.dueAmount > 0 ? (
+                      <RowValue color={C.danger}>{inr(m.dueAmount)}</RowValue>
+                    ) : null,
+                  ],
+                  ['Frozen', m.freezeDaysUsed ? `${m.freezeDaysUsed} days` : ''],
+                ]}
+              />
+            ))}
+            <TableFoot />
+          </>
         ))}
 
       {tab === 'bills' &&
         (invoices.length === 0 ? (
           <Empty text="No invoices yet" />
         ) : (
-          invoices.map((v: any) => (
-            <RCard key={v._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <View>
-                  <Text style={S.h3}>{v.invoiceNumber}</Text>
-                  <Text style={S.small}>{fmtDate(v.issuedAt)}</Text>
-                </View>
-                <Pill value={v.status} />
-              </View>
-              <Row k="Total" v={inr(v.totalAmount, 2)} bold />
-              <Row k="Paid" v={inr(v.paidAmount, 2)} />
-              {v.balance > 0 && (
-                <Row k="Balance" v={inr(v.balance, 2)} color={C.danger} bold />
-              )}
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                {['pending', 'partial'].includes(v.status) && (
-                  <Btn
-                    small
-                    label="Collect payment"
-                    onPress={() => setPay({ inv: v, mode: 'pay' })}
-                  />
-                )}
-                {v.paidAmount > 0 && ['paid', 'partial'].includes(v.status) && (
-                  <Btn
-                    small
-                    light
-                    label="Refund"
-                    onPress={() => setPay({ inv: v, mode: 'refund' })}
-                  />
-                )}
-              </View>
-            </RCard>
-          ))
+          <>
+            <TableHead label="Invoice" />
+            {invoices.map((v: any) => (
+              <CompactRow
+                key={v._id}
+                title={v.invoiceNumber}
+                sub={`${fmtDate(v.issuedAt)} · ${inr(v.totalAmount, 2)}`}
+                status={<Pill value={v.status} />}
+                actions={[
+                  {
+                    label: 'Collect payment',
+                    hidden: !['pending', 'partial'].includes(v.status),
+                    onPress: () => setPay({ inv: v, mode: 'pay' }),
+                  },
+                  {
+                    label: 'Refund',
+                    hidden: !(
+                      v.paidAmount > 0 && ['paid', 'partial'].includes(v.status)
+                    ),
+                    onPress: () => setPay({ inv: v, mode: 'refund' }),
+                  },
+                ]}
+                rows={[
+                  ['Total', inr(v.totalAmount, 2)],
+                  ['Paid', inr(v.paidAmount, 2)],
+                  [
+                    'Balance',
+                    v.balance > 0 ? (
+                      <RowValue color={C.danger}>{inr(v.balance, 2)}</RowValue>
+                    ) : null,
+                  ],
+                ]}
+              />
+            ))}
+            <TableFoot />
+          </>
         ))}
 
       {tab === 'progress' && (

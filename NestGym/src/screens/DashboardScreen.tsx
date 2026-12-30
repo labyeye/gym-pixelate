@@ -16,7 +16,8 @@ import { isManager, useAuth } from '../contexts/AuthContext';
 import { useFetch } from '../hooks/useFetch';
 import { C, FONT, S } from '../theme';
 import { inr } from '../utils/format';
-import { Empty, Loader, Panel } from '../components/ui';
+import { useResponsive } from '../theme/responsive';
+import { Empty, LoadErrorBanner, Loader, Panel } from '../components/ui';
 import RangeChart from '../components/common/RangeChart';
 import { canOpen } from '../navigation/navConfig';
 import AppHeader from '../components/common/AppHeader';
@@ -25,6 +26,7 @@ import AnimatedNumber from '../components/motion/AnimatedNumber';
 
 export default function DashboardScreen() {
   const nav = useNavigation<any>();
+  const { maxContentWidth } = useResponsive();
   const { user, modules } = useAuth();
   const manager = isManager(user);
   const money =
@@ -174,7 +176,7 @@ export default function DashboardScreen() {
         onAvatar={() => nav.navigate('Settings')}
       />
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[styles.scroll, { maxWidth: maxContentWidth }]}
         refreshControl={
           <RefreshControl
             refreshing={sum.loading}
@@ -184,6 +186,7 @@ export default function DashboardScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
+        <LoadErrorBanner />
         <Text style={styles.sectionLabel}>Overview</Text>
         {/* NestHR-style single "today" card: tabs switch which number shows */}
         <FadeInUp delay={0} style={styles.todayTabsCard}>
@@ -237,11 +240,17 @@ export default function DashboardScreen() {
                 <View style={{ flex: 1 }}>
                   <Text style={styles.todayLabel}>{t.title}</Text>
                   <View style={styles.todayNumRow}>
-                    <AnimatedNumber
-                      key={t.label}
-                      style={[styles.todayNum, { color: t.color }]}
-                      value={t.value}
-                    />
+                    {sum.data ? (
+                      <AnimatedNumber
+                        key={t.label}
+                        style={[styles.todayNum, { color: t.color }]}
+                        value={t.value}
+                      />
+                    ) : (
+                      <Text style={[styles.todayNum, { color: t.color }]}>
+                        —
+                      </Text>
+                    )}
                     <Text style={styles.todayOf}>{t.sub}</Text>
                   </View>
                 </View>
@@ -302,7 +311,7 @@ export default function DashboardScreen() {
                   numberOfLines={1}
                   adjustsFontSizeToFit
                 >
-                  {inr(p.value)}
+                  {sum.data ? inr(p.value) : '—'}
                 </Text>
               </FadeInUp>
             ))}
@@ -370,7 +379,12 @@ export default function DashboardScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  scroll: { padding: 16, paddingBottom: 40 },
+  scroll: {
+    padding: 16,
+    paddingBottom: 40,
+    width: '100%',
+    alignSelf: 'center',
+  },
   sectionLabel: {
     fontSize: 11,
     fontWeight: '400',

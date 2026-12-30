@@ -27,7 +27,6 @@ import {
   Sheet,
   Tabs,
   notify,
-  RCard,
   Pair,
 } from '../../components/ui';
 import {
@@ -39,6 +38,7 @@ import {
 import ExportSheet, { ExportSpec } from '../../components/ExportSheet';
 import HeaderMenu, { MenuItem } from '../../components/common/HeaderMenu';
 import CompactRow, {
+  RowValue,
   TableFoot,
   TableHead,
 } from '../../components/DetailsReveal';
@@ -896,56 +896,46 @@ export function StaffScreen() {
           ) : staff.length === 0 ? (
             <Empty text="No staff accounts yet — add them in Settings" />
           ) : (
-            staff.map(s => (
-              <RCard key={s._id} style={S.card}>
-                <View style={S.rowBetween}>
-                  <Text style={S.h3}>{s.name}</Text>
-                  <Text style={S.small}>{titleCase(s.role)}</Text>
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    flexWrap: 'wrap',
-                    gap: 6,
-                    marginTop: 10,
-                  }}
-                >
-                  {ORDER.map(k => {
-                    const on = s.marks[day] === k;
-                    return (
-                      <Btn
-                        key={k}
-                        small
-                        label={STATUS[k].short}
-                        disabled={!canWrite || !valid}
-                        color={on ? STATUS[k].color : C.white}
-                        light={!on}
-                        onPress={() => mark(s._id, k)}
-                      />
-                    );
-                  })}
-                </View>
-                {!!s.marks[day] && (
-                  <Text style={[S.small, { marginTop: 6 }]}>
-                    {STATUS[s.marks[day]]?.label}
-                  </Text>
-                )}
-                {canWrite && (
-                  <View style={{ marginTop: 10, alignSelf: 'flex-start' }}>
-                    <Btn
-                      small
-                      light
-                      label="Attendance settings"
-                      onPress={() => setAttPerson(s)}
-                    />
-                  </View>
-                )}
-              </RCard>
-            ))
+            <>
+              <TableHead label="Staff" />
+              {staff.map(s => {
+                const m = STATUS[s.marks[day]];
+                return (
+                  <CompactRow
+                    key={s._id}
+                    avatar={
+                      <Avatar uri={s.avatar} name={s.name} size={32} round />
+                    }
+                    title={s.name}
+                    sub={titleCase(s.role)}
+                    status={
+                      <RowValue color={m ? m.color : '#64748B'}>
+                        {m ? m.label : 'Not marked'}
+                      </RowValue>
+                    }
+                    actions={[
+                      ...ORDER.map(k => ({
+                        label: `${s.marks[day] === k ? '✓ ' : ''}${STATUS[k].label}`,
+                        hidden: !canWrite || !valid,
+                        color: s.marks[day] === k ? C.primary : undefined,
+                        onPress: () => {
+                          mark(s._id, k);
+                        },
+                      })),
+                      {
+                        label: 'Attendance settings',
+                        hidden: !canWrite,
+                        onPress: () => setAttPerson(s),
+                      },
+                    ]}
+                  />
+                );
+              })}
+              <TableFoot />
+            </>
           )}
           <Text style={S.small}>
-            P present · ½ half day · PL paid leave · UL unpaid leave · A absent
-            · WO weekly off · H holiday. Unmarked days are unpaid in payroll.
+            Tap a name to mark attendance. Unmarked days are unpaid in payroll.
           </Text>
         </>
       )}
@@ -957,45 +947,42 @@ export function StaffScreen() {
           <Empty text="No payroll data" />
         ) : (
           <>
+            <TableHead label="Staff" second="Pay" />
             {(pay.data?.data || []).map((r: any) => (
-              <RCard key={r.userId} style={S.card}>
-                <View style={S.rowBetween}>
-                  <Text style={S.h3}>{r.name}</Text>
-                  <Text style={[S.h3, { color: '#00A070' }]}>
-                    {inr(r.total)}
-                  </Text>
-                </View>
-                <Text style={[S.small, { marginBottom: 6 }]}>
-                  {titleCase(r.role)}
-                </Text>
-                <Row k="Present / Half" v={`${r.present} / ${r.halfDays}`} />
-                <Row
-                  k="Leave (paid / unpaid)"
-                  v={`${r.paidLeave} / ${r.unpaidLeave}`}
-                />
-                <Row
-                  k="Absent"
-                  v={r.absent}
-                  color={r.absent ? C.danger : undefined}
-                />
-                <Row
-                  k="Unmarked"
-                  v={r.unmarkedDays}
-                  color={r.unmarkedDays ? C.secondary : undefined}
-                />
-                <Row
-                  k="Payable days"
-                  v={`${r.payableDays} / ${r.daysInMonth}`}
-                />
-                <Row k="Base pay" v={inr(r.basePay)} />
-                <Row
-                  k="PT commission"
-                  v={
+              <CompactRow
+                key={r.userId}
+                avatar={<Avatar uri={r.avatar} name={r.name} size={32} round />}
+                title={r.name}
+                sub={titleCase(r.role)}
+                status={<RowValue color="#00A070">{inr(r.total)}</RowValue>}
+                rows={[
+                  ['Present / Half', `${r.present} / ${r.halfDays}`],
+                  [
+                    'Leave (paid / unpaid)',
+                    `${r.paidLeave} / ${r.unpaidLeave}`,
+                  ],
+                  [
+                    'Absent',
+                    <RowValue color={r.absent ? C.danger : undefined}>
+                      {r.absent}
+                    </RowValue>,
+                  ],
+                  [
+                    'Unmarked',
+                    <RowValue color={r.unmarkedDays ? C.secondary : undefined}>
+                      {r.unmarkedDays}
+                    </RowValue>,
+                  ],
+                  ['Payable days', `${r.payableDays} / ${r.daysInMonth}`],
+                  ['Base pay', inr(r.basePay)],
+                  [
+                    'PT commission',
                     r.ptSessions
                       ? `${inr(r.commission)} (${r.ptSessions} sessions)`
-                      : '—'
-                  }
-                />
+                      : '',
+                  ],
+                ]}
+              >
                 <View
                   style={{
                     flexDirection: 'row',
@@ -1027,8 +1014,9 @@ export function StaffScreen() {
                       </View>
                     )}
                 </View>
-              </RCard>
+              </CompactRow>
             ))}
+            <TableFoot />
             <Text style={S.h3}>
               Total payable: {inr(pay.data?.totals?.total)}
             </Text>

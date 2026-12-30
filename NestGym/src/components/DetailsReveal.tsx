@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Platform,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { ChevronDown, ChevronUp, EllipsisVertical } from 'lucide-react-native';
 import { C, FONT } from '../theme';
 import { Sheet } from './ui';
@@ -56,8 +63,45 @@ function Reveal({
   );
 }
 
+/** Round tinted icon for rows that are not a person. */
+export function RowIcon({ icon: Icon }: { icon: any }) {
+  return (
+    <View
+      style={{
+        width: 32,
+        height: 32,
+        borderRadius: 16,
+        borderWidth: 2,
+        borderColor: C.primary,
+        backgroundColor: C.primary + '1A',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Icon size={16} color={C.primary} />
+    </View>
+  );
+}
+
+/** Text for the status column, e.g. an amount or "3d left". */
+export const RowValue = ({
+  children,
+  color = C.black,
+}: {
+  children: React.ReactNode;
+  color?: string;
+}) => (
+  <Text style={{ fontSize: 13, fontFamily: FONT.bold, color }}>{children}</Text>
+);
+
 /** NestHR table header: first column label, then Status; lines up with CompactRow. */
-export function TableHead({ label }: { label: string }) {
+export function TableHead({
+  label,
+  second = 'Status',
+}: {
+  label: string;
+  second?: string;
+}) {
   const t = { fontSize: 10, color: '#64748B', letterSpacing: 0.6 };
   return (
     <View
@@ -75,7 +119,7 @@ export function TableHead({ label }: { label: string }) {
       }}
     >
       <Text style={[t, { flex: 1 }]}>{label}</Text>
-      <Text style={[t, { width: 140 }]}>Status</Text>
+      <Text style={[t, { width: 140 }]}>{second}</Text>
     </View>
   );
 }
@@ -117,20 +161,25 @@ export default function CompactRow({
   actions = [],
   onPress,
   right,
+  children,
 }: {
   right?: React.ReactNode;
-  avatar: React.ReactNode;
+  avatar?: React.ReactNode;
   title: string;
   sub?: string;
   status?: React.ReactNode;
-  rows: [string, React.ReactNode][];
+  rows?: [string, React.ReactNode][];
   actions?: RowAction[];
+  /** default: opens the details, or the menu when there are none */
   onPress?: () => void;
+  /** extra content under the details, e.g. an input */
+  children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
-  const shown = rows.filter(([, v]) => v !== '' && v != null && v !== false);
+  const shown = (rows || []).filter(([, v]) => v !== '' && v != null && v !== false);
   const acts = actions.filter(a => !a.hidden);
+  const hasDetails = shown.length > 0 || !!children;
   return (
     <View
       style={{
@@ -144,7 +193,13 @@ export default function CompactRow({
     >
       <TouchableOpacity
         activeOpacity={0.85}
-        onPress={onPress || (() => setOpen(o => !o))}
+        onPress={
+          onPress ||
+          (() =>
+            hasDetails
+              ? setOpen(o => !o)
+              : acts.length > 0 && setMenu(true))
+        }
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -191,7 +246,7 @@ export default function CompactRow({
               <EllipsisVertical size={18} color="#475569" />
             </TouchableOpacity>
           )}
-          {shown.length > 0 && (
+          {hasDetails && (
             <TouchableOpacity
               onPress={() => setOpen(o => !o)}
               hitSlop={8}
@@ -235,6 +290,7 @@ export default function CompactRow({
               )}
             </View>
           ))}
+          {!!children && <View style={{ width: '100%' }}>{children}</View>}
         </View>
       </Reveal>
       <Sheet visible={menu} title={title} onClose={() => setMenu(false)}>
@@ -243,7 +299,8 @@ export default function CompactRow({
             key={a.label}
             onPress={() => {
               setMenu(false);
-              a.onPress();
+              // iOS drops a sheet that opens while this one is still closing
+              setTimeout(a.onPress, Platform.OS === 'ios' ? 350 : 0);
             }}
             style={{
               paddingVertical: 14,

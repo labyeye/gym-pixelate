@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
 import { DateField } from '../components/DateField';
-import { Linking, Text, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { gym } from '../api/gym';
 import { useFetch } from '../hooks/useFetch';
-import { C, S } from '../theme';
+import { C } from '../theme';
 import { fmtDate, inr, titleCase, todayStr, waLink } from '../utils/format';
+import CompactRow, {
+  RowValue,
+  TableFoot,
+  TableHead,
+} from '../components/DetailsReveal';
+import { Avatar } from '../components/PhotoPicker';
 import { HBars } from '../components/charts';
 import {
   Btn,
   Empty,
-  Input,
   Loader,
   Panel,
   Pill,
@@ -20,7 +25,6 @@ import {
   StatCard,
   StatGrid,
   Tabs,
-  RCard,
 } from '../components/ui';
 import {
   IndianRupee as StatIndianRupee,
@@ -290,45 +294,45 @@ export default function ReportsScreen() {
           ) : (dues.data?.data || []).length === 0 ? (
             <Empty text="No dues — all clear" />
           ) : (
-            (dues.data?.data || []).map((r: any, i: number) => (
-              <RCard key={r.member?._id || i} style={S.card}>
-                <View style={S.rowBetween}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{r.member?.name}</Text>
-                    <Text style={S.small}>
-                      {r.member?.memberCode} · {r.member?.phone}
-                    </Text>
-                  </View>
-                  <Text style={[S.h3, { color: C.danger }]}>{inr(r.due)}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <Btn
-                    small
-                    label="Collect"
-                    onPress={() =>
-                      nav.navigate('MemberProfile', { id: r.member?._id })
-                    }
-                  />
-                  {!!r.member?.phone && (
-                    <Btn
-                      small
-                      color="#25D366"
-                      label="WhatsApp"
-                      onPress={() =>
+            <>
+              <TableHead label="Member" second="Due" />
+              {(dues.data?.data || []).map((r: any, i: number) => (
+                <CompactRow
+                  key={r.member?._id || i}
+                  avatar={
+                    <Avatar
+                      uri={r.member?.photo}
+                      name={r.member?.name || '?'}
+                      size={32}
+                      round
+                    />
+                  }
+                  title={r.member?.name || '—'}
+                  sub={r.member?.memberCode}
+                  status={<RowValue color={C.danger}>{inr(r.due)}</RowValue>}
+                  actions={[
+                    {
+                      label: 'Collect',
+                      onPress: () =>
+                        nav.navigate('MemberProfile', { id: r.member?._id }),
+                    },
+                    {
+                      label: 'WhatsApp reminder',
+                      hidden: !r.member?.phone,
+                      onPress: () =>
                         wa(
                           r.member.phone,
-                          `Hi ${
-                            r.member.name
-                          }, a gentle reminder: you have ${inr(
+                          `Hi ${r.member.name}, a gentle reminder: you have ${inr(
                             r.due,
                           )} pending. Please clear it at the front desk.`,
-                        )
-                      }
-                    />
-                  )}
-                </View>
-              </RCard>
-            ))
+                        ),
+                    },
+                  ]}
+                  rows={[['Phone', r.member?.phone]]}
+                />
+              ))}
+              <TableFoot />
+            </>
           )}
         </>
       )}
@@ -349,55 +353,64 @@ export default function ReportsScreen() {
           ) : (renewals.data?.data || []).length === 0 ? (
             <Empty text="Nobody up for renewal" />
           ) : (
-            (renewals.data?.data || []).map((r: any) => (
-              <RCard key={r.membershipId} style={S.card}>
-                <View style={S.rowBetween}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{r.member.name}</Text>
-                    <Text style={S.small}>
-                      {r.plan} · ends {fmtDate(r.endDate)}
-                    </Text>
-                  </View>
-                  <Text
-                    style={[
-                      S.h3,
-                      {
-                        color:
-                          r.daysLeft < 0
-                            ? C.danger
-                            : r.daysLeft <= 3
-                              ? C.secondary
-                              : C.black,
-                      },
-                    ]}
-                  >
-                    {r.daysLeft < 0
-                      ? `lapsed ${-r.daysLeft}d`
-                      : r.daysLeft === 0
-                        ? 'today'
-                        : `${r.daysLeft}d`}
-                  </Text>
-                </View>
-                {r.due > 0 && <Row k="Due" v={inr(r.due)} color={C.danger} />}
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                  <Btn
-                    small
-                    label="Renew"
-                    onPress={() =>
-                      nav.navigate('MemberProfile', { id: r.member._id })
-                    }
-                  />
-                  {!!r.whatsapp && (
-                    <Btn
-                      small
-                      color="#25D366"
-                      label="WhatsApp"
-                      onPress={() => Linking.openURL(r.whatsapp)}
+            <>
+              <TableHead label="Member · plan" second="Ends in" />
+              {(renewals.data?.data || []).map((r: any) => (
+                <CompactRow
+                  key={r.membershipId}
+                  avatar={
+                    <Avatar
+                      uri={r.member.photo}
+                      name={r.member.name}
+                      size={32}
+                      round
                     />
-                  )}
-                </View>
-              </RCard>
-            ))
+                  }
+                  title={r.member.name}
+                  sub={r.plan}
+                  status={
+                    <RowValue
+                      color={
+                        r.daysLeft < 0
+                          ? C.danger
+                          : r.daysLeft <= 3
+                            ? C.secondary
+                            : C.black
+                      }
+                    >
+                      {r.daysLeft < 0
+                        ? `Lapsed ${-r.daysLeft}d`
+                        : r.daysLeft === 0
+                          ? 'Today'
+                          : `${r.daysLeft}d`}
+                    </RowValue>
+                  }
+                  actions={[
+                    {
+                      label: 'Renew',
+                      onPress: () =>
+                        nav.navigate('MemberProfile', { id: r.member._id }),
+                    },
+                    {
+                      label: 'WhatsApp',
+                      hidden: !r.whatsapp,
+                      onPress: () => Linking.openURL(r.whatsapp),
+                    },
+                  ]}
+                  rows={[
+                    ['Ends on', fmtDate(r.endDate)],
+                    ['Phone', r.member.phone],
+                    [
+                      'Due',
+                      r.due > 0 ? (
+                        <RowValue color={C.danger}>{inr(r.due)}</RowValue>
+                      ) : null,
+                    ],
+                  ]}
+                />
+              ))}
+              <TableFoot />
+            </>
           )}
         </>
       )}
@@ -408,30 +421,36 @@ export default function ReportsScreen() {
         ) : (bdays.data?.data || []).length === 0 ? (
           <Empty text="No birthdays this month" />
         ) : (
-          (bdays.data?.data || []).map((m: any) => (
-            <RCard key={m._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3}>🎂 {m.name}</Text>
-                  <Text style={S.small}>
-                    {m.phone} · {m.day}{' '}
-                    {new Date().toLocaleString('en-IN', { month: 'long' })}
-                  </Text>
-                </View>
-                <Btn
-                  small
-                  color="#25D366"
-                  label="Wish"
-                  onPress={() =>
-                    wa(
-                      m.phone,
-                      `Happy Birthday ${m.name}! 🎉 Wishing you strength and health from all of us at the gym.`,
-                    )
-                  }
-                />
-              </View>
-            </RCard>
-          ))
+          <>
+            <TableHead label="Member" second="Birthday" />
+            {(bdays.data?.data || []).map((m: any) => (
+              <CompactRow
+                key={m._id}
+                avatar={
+                  <Avatar uri={m.photo} name={m.name} size={32} round />
+                }
+                title={m.name}
+                sub={m.phone}
+                status={
+                  <RowValue>
+                    {m.day}{' '}
+                    {new Date().toLocaleString('en-IN', { month: 'short' })}
+                  </RowValue>
+                }
+                actions={[
+                  {
+                    label: 'Wish on WhatsApp',
+                    onPress: () =>
+                      wa(
+                        m.phone,
+                        `Happy Birthday ${m.name}! 🎉 Wishing you strength and health from all of us at the gym.`,
+                      ),
+                  },
+                ]}
+              />
+            ))}
+            <TableFoot />
+          </>
         ))}
 
       {tab === 'gst' && (
@@ -468,22 +487,25 @@ export default function ReportsScreen() {
           ) : (gst.data?.data || []).length === 0 ? (
             <Empty text="No invoices in range" />
           ) : (
-            (gst.data?.data || []).map((v: any) => (
-              <RCard key={v._id} style={S.card}>
-                <View style={S.rowBetween}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={S.h3}>{v.invoiceNumber}</Text>
-                    <Text style={S.small}>
-                      {fmtDate(v.issuedAt)} · {v.memberId?.name || 'Walk-in'}
-                    </Text>
-                  </View>
-                  <Pill value={v.status} />
-                </View>
-                <Row k="Taxable" v={inr(v.amount, 2)} />
-                <Row k="GST" v={inr(v.gstAmount, 2)} />
-                <Row k="Total" v={inr(v.totalAmount, 2)} bold />
-              </RCard>
-            ))
+            <>
+              <TableHead label="Invoice" />
+              {(gst.data?.data || []).map((v: any) => (
+                <CompactRow
+                  key={v._id}
+                  title={v.memberId?.name || 'Walk-in'}
+                  sub={`${v.invoiceNumber} · ${inr(v.totalAmount, 2)}`}
+                  status={<Pill value={v.status} />}
+                  rows={[
+                    ['Invoice no.', v.invoiceNumber],
+                    ['Date', fmtDate(v.issuedAt)],
+                    ['Taxable', inr(v.amount, 2)],
+                    ['GST', inr(v.gstAmount, 2)],
+                    ['Total', inr(v.totalAmount, 2)],
+                  ]}
+                />
+              ))}
+              <TableFoot />
+            </>
           )}
         </>
       )}

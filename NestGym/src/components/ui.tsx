@@ -37,6 +37,8 @@ import Pop from './motion/Pop';
 import AnimatedValue from './motion/AnimatedValue';
 import AnimatedNumber from './motion/AnimatedNumber';
 import { useReduceMotion } from './motion/useReduceMotion';
+import { useLoadErrors, useNothingLoaded } from '../utils/loadErrors';
+import { useResponsive } from '../theme/responsive';
 import HeaderIconBtn from './common/HeaderIconBtn';
 import SearchModal from './common/SearchModal';
 import { AlertHost } from './AppAlert';
@@ -162,6 +164,35 @@ interface ScreenProps {
   };
 }
 
+/** Red strip with Retry when any request of this screen failed; renders nothing otherwise. */
+export function LoadErrorBanner() {
+  const errors = useLoadErrors();
+  if (!errors.length) return null;
+  return (
+    <View
+      accessibilityRole="alert"
+      style={brut({
+        backgroundColor: '#FEF2F2',
+        padding: 12,
+        marginBottom: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+      })}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={[S.h3, { color: C.danger }]}>
+          {errors.some(e => e.noData)
+            ? 'Some data could not load'
+            : 'Could not refresh. Showing older data'}
+        </Text>
+        <Text style={S.small}>{errors[0].message}</Text>
+      </View>
+      <Btn small label="Retry" onPress={() => errors.forEach(e => e.retry())} />
+    </View>
+  );
+}
+
 export function Screen({
   title,
   children,
@@ -174,12 +205,19 @@ export function Screen({
   search,
 }: ScreenProps) {
   const nav = useNavigation<any>();
+  const { maxContentWidth } = useResponsive();
+  // iPad: keep the content in a centred column, same width as NestHR
+  const column: ViewStyle = {
+    width: '100%',
+    maxWidth: maxContentWidth,
+    alignSelf: 'center',
+  };
   const [searchOpen, setSearchOpen] = useState(false);
   const goBack = () =>
     nav.canGoBack() ? nav.goBack() : nav.navigate('Dashboard');
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
+      <View style={[styles.header, column]}>
         <View style={styles.headerLeft}>
           <TouchableOpacity
             onPress={goBack}
@@ -223,7 +261,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+          contentContainerStyle={[{ padding: 16, paddingBottom: 40 }, column]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? (
@@ -235,12 +273,16 @@ export function Screen({
             ) : undefined
           }
         >
+          <LoadErrorBanner />
           <FadeInUp distance={10} duration={380}>
             {children}
           </FadeInUp>
         </ScrollView>
       ) : (
-        <View style={{ flex: 1 }}>{children}</View>
+        <View style={[{ flex: 1 }, column]}>
+          <LoadErrorBanner />
+          {children}
+        </View>
       )}
       {footer}
     </SafeAreaView>
@@ -271,11 +313,16 @@ export const Loader = () => (
   </View>
 );
 
-export const Empty = ({ text = 'Nothing here yet' }: { text?: string }) => (
-  <View style={S.emptyState}>
-    <Text style={S.emptyText}>{text}</Text>
-  </View>
-);
+export const Empty = ({ text = 'Nothing here yet' }: { text?: string }) => {
+  const failed = useNothingLoaded();
+  return (
+    <View style={S.emptyState}>
+      <Text style={S.emptyText}>
+        {failed ? 'Could not load. Tap Retry above.' : text}
+      </Text>
+    </View>
+  );
+};
 
 export function Panel({
   title,
@@ -514,10 +561,10 @@ export function Pill({ value, tone }: { value?: string; tone?: string }) {
         style={{
           backgroundColor: bg,
           borderWidth: 2,
-          borderColor: C.black,
-          borderRadius: 8,
+          borderColor: fg,
+          borderRadius: 999,
           paddingHorizontal: 7,
-          paddingVertical: 1,
+          paddingVertical: 2,
           alignSelf: 'flex-start',
           flexDirection: 'row',
           alignItems: 'center',
@@ -530,7 +577,7 @@ export function Pill({ value, tone }: { value?: string; tone?: string }) {
             fontFamily: FONT.bold,
             fontSize: 10,
             color: fg,
-            textTransform: 'uppercase',
+            textTransform: 'capitalize',
           }}
         >
           {value.replace(/_/g, ' ')}
@@ -611,6 +658,9 @@ export function MiniStat({
   index?: number;
 }) {
   const Icon = icon;
+  // a zero is only shown when it really came from the server
+  const shown =
+    useNothingLoaded() && /^₹?0(\.0+)?$/.test(String(value)) ? '—' : value;
   const glyph = !Icon ? null : React.isValidElement(Icon) ? (
     React.cloneElement(Icon as React.ReactElement<any>, { size: 14, color })
   ) : (
@@ -669,10 +719,10 @@ export function MiniStat({
           >
             {label}
           </Text>
-          {typeof value === 'number' ? (
+          {typeof shown === 'number' ? (
             <AnimatedNumber
               style={{ fontFamily: FONT.bold, fontSize: 19, color: C.black }}
-              value={value}
+              value={shown}
             />
           ) : (
             <Text
@@ -685,7 +735,7 @@ export function MiniStat({
               numberOfLines={1}
               adjustsFontSizeToFit
             >
-              {value}
+              {shown}
             </Text>
           )}
           {!!sub && (

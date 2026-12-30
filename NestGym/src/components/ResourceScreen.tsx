@@ -1,7 +1,7 @@
 import { fetchAllPages } from '../utils/fetchAll';
 import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react-native';
+import { Plus, SlidersHorizontal } from 'lucide-react-native';
 import HeaderIconBtn from './common/HeaderIconBtn';
 import HeaderMenu, { MenuItem } from './common/HeaderMenu';
 import FilterSortModal from './common/FilterSortModal';
@@ -17,7 +17,6 @@ import {
   Btn,
   CheckField,
   Empty,
-  IconBtn,
   Input,
   Loader,
   Pair,
@@ -28,11 +27,16 @@ import {
   Sheet,
   Tabs,
   notify,
-  RCard,
 } from './ui';
 import ExportSheet, { ExportSpec } from './ExportSheet';
 import { Download as ExportIcon } from 'lucide-react-native';
-import { TableFoot, TableHead } from './DetailsReveal';
+import CompactRow, {
+  RowAction,
+  RowIcon,
+  RowValue,
+  TableFoot,
+  TableHead,
+} from './DetailsReveal';
 import { showAlert } from './AppAlert';
 
 export interface FieldDef {
@@ -68,21 +72,14 @@ export interface CardInfo {
   value?: string;
   lines?: [string, React.ReactNode][];
 }
-export interface RowAction {
-  label: string;
-  /** icon-only button when set; otherwise a bare text button */
-  icon?: any;
-  onPress: () => void;
-  tone?: 'primary' | 'danger' | 'light';
-  hidden?: boolean;
-}
-
 interface Props {
   title: string;
   noun: string;
   api: Api;
   fields: FieldDef[];
   card: (row: any) => CardInfo;
+  /** shown in a circle at the start of each row */
+  icon: any;
   filters?: { key: string; label: string; options: string[] }[];
   stats?: (rows: any[], total: number) => React.ReactNode;
   rowActions?: (row: any, reload: () => void) => RowAction[];
@@ -93,10 +90,8 @@ interface Props {
   toPayload?: (body: Record<string, any>) => Record<string, any>;
   after?: React.ReactNode;
   back?: boolean;
-  /** replace the default card; `actions` is the ready-made icon row */
-  renderCard?: (row: any, actions: React.ReactNode) => React.ReactNode;
-  /** renderCard draws its own card (no RCard wrapper) */
-  bareCard?: boolean;
+  /** replace the default row; `actions` is the ready-made ⋮ menu */
+  renderCard?: (row: any, actions: RowAction[]) => React.ReactNode;
   /** pull the raw list result (some endpoints use a different param name for search) */
   searchParam?: string;
 }
@@ -505,109 +500,54 @@ export default function ResourceScreen(p: Props) {
         <Empty text={`No ${p.noun}s yet`} />
       ) : (
         <>
-          {p.bareCard && <TableHead label={titleCase(p.noun)} />}
+          <TableHead label={titleCase(p.noun)} />
           {rows.map(r => {
             const c = p.card(r);
-            const acts = [
+            const acts: RowAction[] = [
               ...(p.rowActions?.(r, reload) || []),
-              ...(canWrite
-                ? [
-                    {
-                      label: 'Edit',
-                      icon: Pencil,
-                      onPress: () => openEdit(r),
-                    } as RowAction,
-                  ]
-                : []),
-              ...(owner && p.canDelete !== false
-                ? [
-                    {
-                      label: 'Delete',
-                      icon: Trash2,
-                      tone: 'danger',
-                      onPress: () => remove(r),
-                    } as RowAction,
-                  ]
-                : []),
-            ].filter(a => !a.hidden);
-            const actions = acts.length > 0 && (
-              <View
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-              >
-                {acts.map(a =>
-                  a.icon ? (
-                    <IconBtn
-                      key={a.label}
-                      icon={a.icon}
-                      label={a.label}
-                      color={
-                        a.tone === 'danger'
-                          ? C.danger
-                          : a.tone === 'primary'
-                            ? C.primary
-                            : C.black
-                      }
-                      onPress={a.onPress}
-                    />
-                  ) : (
-                    <Btn
-                      key={a.label}
-                      small
-                      label={a.label}
-                      light={a.tone !== 'primary' && a.tone !== 'danger'}
-                      danger={a.tone === 'danger'}
-                      onPress={a.onPress}
-                    />
-                  ),
-                )}
-              </View>
-            );
-            if (p.renderCard && p.bareCard)
-              return (
-                <React.Fragment key={r._id}>
-                  {p.renderCard(r, actions)}
-                </React.Fragment>
-              );
+              { label: 'Edit', onPress: () => openEdit(r), hidden: !canWrite },
+              {
+                label: 'Delete',
+                onPress: () => remove(r),
+                color: C.danger,
+                hidden: !(owner && p.canDelete !== false),
+              },
+            ];
             if (p.renderCard)
               return (
-                <RCard key={r._id} style={S.card}>
-                  {p.renderCard(r, actions)}
-                </RCard>
+                <React.Fragment key={r._id}>
+                  {p.renderCard(r, acts)}
+                </React.Fragment>
               );
             return (
-              <RCard key={r._id} style={S.card}>
-                <View style={[S.rowBetween, { alignItems: 'flex-start' }]}>
-                  <View style={{ flex: 1, paddingRight: 8 }}>
-                    <Text style={S.h3}>{c.title}</Text>
-                    {!!c.subtitle && <Text style={S.small}>{c.subtitle}</Text>}
-                  </View>
-                  <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                    {!!c.value && <Text style={S.h3}>{c.value}</Text>}
+              <CompactRow
+                key={r._id}
+                avatar={<RowIcon icon={p.icon} />}
+                title={c.title}
+                sub={c.subtitle}
+                status={
+                  c.pill ? (
                     <Pill value={c.pill} />
-                  </View>
-                </View>
-                {c.lines?.map(([k, v]) => (
-                  <View key={k} style={[S.rowBetween, { marginTop: 4 }]}>
-                    <Text style={S.small}>{k}</Text>
-                    <Text
-                      style={[
-                        S.body,
-                        { fontSize: 13, flexShrink: 1, textAlign: 'right' },
-                      ]}
-                    >
-                      {v ?? '—'}
-                    </Text>
-                  </View>
-                ))}
-                {!!actions && (
-                  <View style={{ alignItems: 'flex-end', marginTop: 8 }}>
-                    {actions}
-                  </View>
+                  ) : c.value ? (
+                    <RowValue>{c.value}</RowValue>
+                  ) : null
+                }
+                actions={acts}
+                rows={[
+                  ...(c.pill && c.value
+                    ? [['Amount', c.value] as [string, string]]
+                    : []),
+                  ...(c.lines || []),
+                ]}
+              >
+                {/* the row cuts long text to one line, so repeat it in full here */}
+                {(c.subtitle || '').length > 28 && (
+                  <Text style={S.body}>{c.subtitle}</Text>
                 )}
-              </RCard>
+              </CompactRow>
             );
           })}
-          {p.bareCard && <TableFoot />}
+          <TableFoot />
         </>
       )}
       <Pager page={page} pages={data?.pages || 1} onPage={setPage} />

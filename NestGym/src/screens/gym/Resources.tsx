@@ -23,7 +23,7 @@ import {
   Unlock,
 } from 'lucide-react-native';
 import ResourceScreen from '../../components/ResourceScreen';
-import CompactRow from '../../components/DetailsReveal';
+import CompactRow, { RowIcon } from '../../components/DetailsReveal';
 import { MemberPicker } from '../../components/pickers';
 import {
   Btn,
@@ -37,8 +37,6 @@ import {
   StatGrid,
   notify,
 } from '../../components/ui';
-import { Text, View } from 'react-native';
-import { C, S } from '../../theme';
 import { gym } from '../../api/gym';
 import { fmtDate, inr, titleCase, todayStr, waLink } from '../../utils/format';
 
@@ -60,6 +58,7 @@ export function PlansScreen() {
     <ResourceScreen
       title="Membership Plans"
       noun="plan"
+      icon={Layers}
       api={gym.plans}
       filters={[
         { key: 'isActive', label: 'plans', options: ['true', 'false'] },
@@ -88,7 +87,6 @@ export function PlansScreen() {
         </MiniStatRow>
       )}
       card={r => ({ title: r.name })}
-      bareCard
       renderCard={(r, actions) => {
         const inc = [
           r.includes?.classes && { icon: CalendarClock, t: 'Classes' },
@@ -103,25 +101,12 @@ export function PlansScreen() {
         return (
           <CompactRow
             avatar={
-              <View
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  borderWidth: 2,
-                  borderColor: '#024BAB',
-                  backgroundColor: '#024BAB1A',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Layers size={16} color="#024BAB" />
-              </View>
+              <RowIcon icon={Layers} />
             }
             title={r.name}
             sub={`${inr(r.price)} · ${r.durationDays} days`}
             status={<Pill value={r.isActive ? 'active' : 'inactive'} />}
-            right={actions}
+            actions={actions}
             rows={[
               ['Category', titleCase(r.category)],
               ['Type', titleCase(r.type)],
@@ -293,6 +278,7 @@ export function LockersScreen() {
     <ResourceScreen
       title="Lockers"
       noun="locker"
+      icon={LockKeyhole}
       api={gym.lockers}
       filters={[
         {
@@ -360,7 +346,6 @@ export function LockersScreen() {
         return [
           {
             label: 'Assign',
-            tone: 'primary',
             hidden: r.status !== 'available',
             onPress: () => setAssign(r),
           },
@@ -431,6 +416,7 @@ export function ExpensesScreen() {
     <ResourceScreen
       title="Expenses"
       noun="expense"
+      icon={Receipt}
       api={gym.expenses}
       filters={[{ key: 'category', label: 'categories', options: EXP_CATS }]}
       stats={(rows, total) => (
@@ -491,6 +477,7 @@ export function CouponsScreen() {
     <ResourceScreen
       title="Coupons & Offers"
       noun="coupon"
+      icon={Tag}
       api={gym.coupons}
       card={r => ({
         title: r.code,
@@ -569,6 +556,7 @@ export function AnnouncementsScreen() {
     <ResourceScreen
       title="Announcements"
       noun="announcement"
+      icon={Megaphone}
       api={gym.announcements}
       stats={(_r, total) => (
         <StatGrid>
@@ -654,6 +642,7 @@ export function EquipmentScreen() {
     <ResourceScreen
       title="Equipment"
       noun="equipment"
+      icon={Wrench}
       api={gym.equipment}
       filters={[
         { key: 'status', label: 'statuses', options: EQ_STATUS },
@@ -785,6 +774,7 @@ export function MeasurementsScreen() {
     <ResourceScreen
       title="Body Progress"
       noun="measurement"
+      icon={Ruler}
       api={gym.measurements}
       searchable={false}
       stats={(_r, total) => (

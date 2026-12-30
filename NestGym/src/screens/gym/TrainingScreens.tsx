@@ -16,7 +16,6 @@ import {
   Input,
   Loader,
   Pill,
-  Row,
   Screen,
   Select,
   Sheet,
@@ -24,7 +23,6 @@ import {
   StatGrid,
   Tabs,
   notify,
-  RCard,
   Pair,
 } from '../../components/ui';
 import {
@@ -36,6 +34,7 @@ import {
 } from 'lucide-react-native';
 import ExportSheet, { ExportSpec } from '../../components/ExportSheet';
 import CompactRow, {
+  RowValue,
   TableFoot,
   TableHead,
 } from '../../components/DetailsReveal';
@@ -808,32 +807,37 @@ export function PersonalTrainingScreen() {
         ) : pkgs.length === 0 ? (
           <Empty text="No PT packages" />
         ) : (
-          pkgs.map(p => (
-            <RCard key={p._id} style={S.card}>
-              <View style={S.rowBetween}>
-                <View style={{ flex: 1 }}>
-                  <Text style={S.h3}>{p.memberId?.name}</Text>
-                  <Text style={S.small}>
-                    {p.name} · {p.trainerId?.name}
-                  </Text>
-                </View>
-                <Pill value={p.status} />
-              </View>
-              <Row
-                k="Sessions"
-                v={`${p.remainingSessions} / ${p.totalSessions} left`}
-                bold
+          <>
+            <TableHead label="Member · package" />
+            {pkgs.map(p => (
+              <CompactRow
+                key={p._id}
+                avatar={
+                  <Avatar
+                    uri={p.memberId?.photo}
+                    name={p.memberId?.name || '?'}
+                    size={32}
+                    round
+                  />
+                }
+                title={p.memberId?.name || '—'}
+                sub={`${p.name} · ${p.remainingSessions}/${p.totalSessions} left`}
+                status={<Pill value={p.status} />}
+                onPress={() => setOpen(p)}
+                actions={[{ label: 'Sessions', onPress: () => setOpen(p) }]}
+                rows={[
+                  ['Trainer', p.trainerId?.name],
+                  [
+                    'Sessions left',
+                    `${p.remainingSessions} / ${p.totalSessions}`,
+                  ],
+                  ['Valid till', fmtDate(p.validTill)],
+                  ['Paid', `${inr(p.paidAmount)} / ${inr(p.totalAmount)}`],
+                ]}
               />
-              <Row k="Valid till" v={fmtDate(p.validTill)} />
-              <Row
-                k="Paid"
-                v={`${inr(p.paidAmount)} / ${inr(p.totalAmount)}`}
-              />
-              <View style={{ marginTop: 10, alignSelf: 'flex-start' }}>
-                <Btn small label="Sessions" onPress={() => setOpen(p)} />
-              </View>
-            </RCard>
-          ))
+            ))}
+            <TableFoot />
+          </>
         ))}
 
       {tab === 'commission' &&
@@ -843,19 +847,23 @@ export function PersonalTrainingScreen() {
           <Empty text="No sessions delivered this month" />
         ) : (
           <>
+            <TableHead label="Trainer" second="Commission" />
             {(comm.data?.data || []).map((r: any) => (
-              <RCard key={r.trainerId} style={S.card}>
-                <Text style={S.h3}>{r.trainer}</Text>
-                <Row k="Sessions delivered" v={r.sessions} />
-                <Row k="Revenue" v={inr(r.revenue)} />
-                <Row
-                  k="Commission payable"
-                  v={inr(r.commission)}
-                  bold
-                  color="#00A070"
-                />
-              </RCard>
+              <CompactRow
+                key={r.trainerId}
+                avatar={<Avatar name={r.trainer || '?'} size={32} round />}
+                title={r.trainer}
+                sub={`${r.sessions} sessions`}
+                status={
+                  <RowValue color="#00A070">{inr(r.commission)}</RowValue>
+                }
+                rows={[
+                  ['Sessions delivered', r.sessions],
+                  ['Revenue', inr(r.revenue)],
+                ]}
+              />
             ))}
+            <TableFoot />
             <Text style={S.small}>
               This month, per completed session (not on the day of sale).
             </Text>

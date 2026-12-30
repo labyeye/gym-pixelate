@@ -14,7 +14,6 @@ import {
   Input,
   Loader,
   Pill,
-  Row,
   Screen,
   Select,
   Sheet,
@@ -26,6 +25,11 @@ import {
   Pair,
 } from '../../components/ui';
 import { Layers as StatLayers, Users as StatUsers } from 'lucide-react-native';
+import CompactRow, {
+  TableFoot,
+  TableHead,
+} from '../../components/DetailsReveal';
+import { Avatar } from '../../components/PhotoPicker';
 import { showAlert } from '../../components/AppAlert';
 
 const GOALS = [
@@ -353,60 +357,71 @@ export default function WorkoutDietScreen() {
       ) : rows.length === 0 ? (
         <Empty text="No plans yet" />
       ) : (
-        rows.map(r => (
-          <RCard key={r._id} style={S.card}>
-            <View style={S.rowBetween}>
-              <View style={{ flex: 1 }}>
-                <Text style={S.h3}>{r.name}</Text>
-                <Text style={S.small}>
-                  {r.memberId?.name || 'No member'}
-                  {r.trainerId?.name ? ` · ${r.trainerId.name}` : ''}
-                </Text>
-              </View>
-              {r.isTemplate && <Pill value="template" tone="purple" />}
-            </View>
-            <Row k="Goal" v={titleCase(r.goal) || '—'} />
-            <Row
-              k={tab === 'workout' ? 'Structure' : 'Targets'}
-              v={
-                tab === 'workout'
-                  ? `${r.days?.length || 0} days · ${r.weeks} weeks · ${(
-                      r.days || []
-                    ).reduce(
-                      (s: number, x: any) => s + x.exercises.length,
-                      0,
-                    )} exercises`
-                  : `${r.targetCalories ?? '—'} kcal · ${
-                      r.targetProteinG ?? '—'
-                    } g protein · ${(r.meals || []).length} meals`
-              }
-            />
-            <Row k="Updated" v={fmtDate(r.updatedAt)} />
-            <View
-              style={{
-                flexDirection: 'row',
-                flexWrap: 'wrap',
-                gap: 8,
-                marginTop: 10,
-              }}
-            >
-              {canWrite && (
-                <Btn
-                  small
-                  light
-                  label="Copy"
-                  onPress={() => openNew(r, true)}
+        <>
+          <TableHead label="Plan" second="For" />
+          {rows.map(r => (
+            <CompactRow
+              key={r._id}
+              avatar={
+                <Avatar
+                  uri={r.memberId?.photo}
+                  name={r.memberId?.name || r.name}
+                  size={32}
+                  round
                 />
-              )}
-              {canWrite && (
-                <Btn small light label="Edit" onPress={() => openNew(r)} />
-              )}
-              {owner && (
-                <Btn small danger label="Delete" onPress={() => del(r)} />
-              )}
-            </View>
-          </RCard>
-        ))
+              }
+              title={r.name}
+              sub={r.memberId?.name || 'No member'}
+              status={
+                <Pill
+                  value={r.isTemplate ? 'template' : 'assigned'}
+                  tone={r.isTemplate ? 'purple' : 'blue'}
+                />
+              }
+              actions={[
+                {
+                  label: 'Edit',
+                  hidden: !canWrite,
+                  onPress: () => openNew(r),
+                },
+                {
+                  label: 'Copy',
+                  hidden: !canWrite,
+                  onPress: () => openNew(r, true),
+                },
+                {
+                  label: 'Delete',
+                  color: C.danger,
+                  hidden: !owner,
+                  onPress: () => del(r),
+                },
+              ]}
+              rows={[
+                ['Goal', titleCase(r.goal)],
+                ['Trainer', r.trainerId?.name],
+                ...((tab === 'workout'
+                  ? [
+                      ['Split', `${r.days?.length || 0} days`],
+                      ['Length', `${r.weeks} weeks`],
+                      [
+                        'Exercises',
+                        (r.days || []).reduce(
+                          (s: number, x: any) => s + x.exercises.length,
+                          0,
+                        ),
+                      ],
+                    ]
+                  : [
+                      ['Calories', `${r.targetCalories ?? '—'} kcal`],
+                      ['Protein', `${r.targetProteinG ?? '—'} g`],
+                      ['Meals', (r.meals || []).length],
+                    ]) as [string, any][]),
+                ['Updated', fmtDate(r.updatedAt)],
+              ]}
+            />
+          ))}
+          <TableFoot />
+        </>
       )}
 
       <Sheet
