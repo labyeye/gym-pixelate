@@ -19,7 +19,6 @@ import {
   CalendarClock,
   Clock3,
   IndianRupee,
-  Loader2,
   Megaphone,
   Receipt,
   RefreshCw,
@@ -37,6 +36,7 @@ import { FadeIn } from "@/components/motion/FadeIn";
 import { Panel, StatCard, fmtDate, inr, titleCase } from "@/components/gym/kit";
 import RangeChartPanel from "@/components/gym/RangeChartPanel";
 import { moduleOn } from "@/config/modules";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const NbTooltip = ({ active, payload, label }: any) => {
   if (!active || !payload?.length) return null;
@@ -150,9 +150,7 @@ export default function DashboardPage() {
   if (isLoading)
     return (
       <AppLayout title="Dashboard">
-        <div className="flex h-[70vh] items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-[#024BAB]" />
-        </div>
+        <ContentSkeleton variant="dashboard" rows={3} />
       </AppLayout>
     );
 

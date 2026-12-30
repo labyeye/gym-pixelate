@@ -6,7 +6,6 @@ import {
   Fingerprint,
   KeyRound,
   Laptop,
-  Loader2,
   LogOut,
   ShieldCheck,
   Smartphone,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/webauthn";
 import PrivacySettings from "@/components/settings/PrivacySettings";
 import PasswordChecklist from "@/components/PasswordChecklist";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const box = "border-2 border-black bg-white p-5 space-y-3";
 const input =
@@ -131,7 +131,7 @@ export default function SecuritySettings() {
   // password
   const [pw, setPw] = useState({ current: "", next: "", again: "" });
 
-  if (me.isLoading) return <Loader2 className="w-5 h-5 animate-spin" />;
+  if (me.isLoading) return <ContentSkeleton rows={3} />;
   const u = me.data || {};
   const copy = (t: string) =>
     navigator.clipboard?.writeText(t).then(() => notify.success("Copied"));

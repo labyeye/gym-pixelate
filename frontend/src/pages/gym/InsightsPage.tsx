@@ -20,6 +20,7 @@ import { FadeIn } from "@/components/motion/FadeIn";
 import { Panel, StatCard, Tabs, inr } from "@/components/gym/kit";
 import { gym } from "@/services/gymApi";
 import { IndianRupee, Percent, Repeat, UserCheck } from "lucide-react";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 type Pt = { label: string; value: number };
 
@@ -549,7 +550,7 @@ export default function InsightsPage() {
       </div>
       <Tabs tabs={CATEGORIES} value={cat} onChange={setCat} />
       {isLoading ? (
-        <p className="text-sm font-bold text-black/50">Loading…</p>
+        <ContentSkeleton rows={3} />
       ) : isError || !d ? (
         <p className="text-sm font-bold text-red-600">
           Couldn't load insights. Try again.

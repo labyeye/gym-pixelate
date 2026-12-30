@@ -20,6 +20,7 @@ import { CreditsProvider } from "@/contexts/CreditsContext";
 import { Dumbbell } from "lucide-react";
 import { NotificationProvider } from "@/components/ui/Notification";
 import RefundNotice from "@/components/RefundNotice";
+import { AppShellSkeleton } from "@/components/ui/content-skeleton";
 
 const PayPage = lazy(() => import("./pages/PayPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
@@ -442,6 +443,11 @@ function AppRoutes() {
   );
 }
 
+function RouteFallback() {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <AppShellSkeleton /> : <LoadingScreen />;
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -452,7 +458,7 @@ const App = () => (
           <BrowserRouter>
             <TopLoader />
             <NotificationProvider>
-              <Suspense fallback={<LoadingScreen />}>
+              <Suspense fallback={<RouteFallback />}>
                 <AppRoutes />
               </Suspense>
               <TermsGate />

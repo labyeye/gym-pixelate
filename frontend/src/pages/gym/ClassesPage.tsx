@@ -36,6 +36,7 @@ import {
 } from "@/components/gym/kit";
 import { MemberPicker, useTrainers } from "@/components/gym/pickers";
 import { cn } from "@/lib/utils";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const CATS = [
   "yoga",
@@ -242,7 +243,7 @@ export default function ClassesPage() {
 
       {tab === "schedule" &&
         (isLoading ? (
-          <p className="font-black uppercase text-black/30">Loading…</p>
+          <ContentSkeleton rows={3} />
         ) : sessions.length === 0 ? (
           <p className="text-sm font-black uppercase tracking-widest text-black/30 py-10 text-center">
             No sessions scheduled. Add a class with a weekly schedule.

@@ -41,6 +41,7 @@ import {
   todayStr,
 } from "@/components/gym/kit";
 import { cn } from "@/lib/utils";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const iso = (d: Date) => todayStr(d);
 
@@ -765,7 +766,7 @@ export default function ReportsPage() {
                   )}
                 </div>
                 {detail.isLoading ? (
-                  <p className="text-sm font-bold text-black/50">Loading…</p>
+                  <ContentSkeleton rows={3} />
                 ) : detail.isError ? (
                   <p className="text-sm font-bold text-[#EF4444]">
                     Could not load this report.

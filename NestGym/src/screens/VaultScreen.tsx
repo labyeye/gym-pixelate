@@ -12,6 +12,7 @@ import {
   Btn,
   Empty,
   Input,
+  Loader,
   Panel,
   RCard,
   Screen,
@@ -45,6 +46,7 @@ export default function VaultScreen() {
   const [otp, setOtp] = useState('');
   const [sent, setSent] = useState('');
   const [docs, setDocs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState('');
   const [title, setTitle] = useState('');
   const [upCat, setUpCat] = useState('other');
@@ -95,6 +97,7 @@ export default function VaultScreen() {
       }),
     );
     if (r) setDocs(r.data);
+    setLoading(false);
   };
   useEffect(() => {
     if (pass) load();
@@ -342,7 +345,9 @@ export default function VaultScreen() {
       />
 
       <Panel title={`Documents (${docs.length})`}>
-        {docs.length === 0 ? (
+        {loading ? (
+          <Loader />
+        ) : docs.length === 0 ? (
           <Empty text="Nothing stored yet" />
         ) : (
           docs.map(d => (

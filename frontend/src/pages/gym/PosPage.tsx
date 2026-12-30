@@ -46,6 +46,7 @@ import { PhotoUpload } from "@/components/gym/PhotoUpload";
 import { PurchasesTab, SalesTab } from "./PosPurchases";
 import { printInvoice } from "@/components/gym/printInvoice";
 import { cn } from "@/lib/utils";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const CATS = [
   "supplement",
@@ -86,7 +87,7 @@ export default function PosPage() {
   const [stockFor, setStockFor] = useState<any>(null);
   const [delta, setDelta] = useState("");
 
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["products", q],
     // every product (filtered on screen, and exported in full), not just the first 100
     queryFn: async () => ({
@@ -258,7 +259,8 @@ export default function PosPage() {
                     ) : null}
                   </button>
                 ))}
-              {products.length === 0 && (
+              {isLoading && <ContentSkeleton className="col-span-full" />}
+              {!isLoading && products.length === 0 && (
                 <p className="col-span-full text-center py-10 text-sm font-black uppercase text-black/30">
                   No products yet — add some in Inventory.
                 </p>
@@ -474,6 +476,7 @@ export default function PosPage() {
               "Status",
               "Actions",
             ]}
+            loading={isLoading}
             empty={shown.length === 0}
           >
             {shown.map((p, i) => (

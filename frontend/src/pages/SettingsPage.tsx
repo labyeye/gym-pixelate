@@ -60,6 +60,7 @@ import UpiSettings from "@/components/gym/UpiSettings";
 import SettlementPanel from "@/components/gym/SettlementPanel";
 import SecuritySettings from "@/components/settings/SecuritySettings";
 import SetPasswordModal from "@/components/gym/SetPasswordModal";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const STAFF_ROLES = ["branch_manager", "receptionist", "trainer", "accountant"];
 const PROFILE0 = {
@@ -810,9 +811,7 @@ export default function SettingsPage() {
               </div>
               <div className="border-2 border-black bg-white divide-y-2 divide-black">
                 {branchesLoading ? (
-                  <div className="flex justify-center py-10">
-                    <Loader2 className="w-6 h-6 animate-spin text-[#024BAB]" />
-                  </div>
+                  <ContentSkeleton rows={3} />
                 ) : branches.length === 0 ? (
                   <p className="text-center py-10 text-xs font-black uppercase text-black/30">
                     No branches yet
@@ -951,7 +950,7 @@ export default function SettingsPage() {
                     {usersLoading ? (
                       <tr>
                         <td colSpan={5} className="text-center py-10">
-                          <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#024BAB]" />
+                          <ContentSkeleton />
                         </td>
                       </tr>
                     ) : users.length === 0 ? (

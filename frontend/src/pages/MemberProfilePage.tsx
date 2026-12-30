@@ -12,7 +12,6 @@ import {
   CalendarCheck,
   CreditCard,
   LogIn,
-  Loader2,
   Printer,
   Repeat,
   ShoppingBag,
@@ -58,6 +57,7 @@ import SetPasswordModal from "@/components/gym/SetPasswordModal";
 import { KeyRound } from "lucide-react";
 import WalletPanel from "@/components/gym/WalletPanel";
 import PrivacyPanel from "@/components/gym/PrivacyPanel";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 function Spark({
   points,
@@ -132,9 +132,7 @@ export default function MemberProfilePage() {
   if (isLoading || !o)
     return (
       <AppLayout title="Member">
-        <div className="flex h-[60vh] items-center justify-center">
-          <Loader2 className="w-8 h-8 animate-spin text-[#024BAB]" />
-        </div>
+        <ContentSkeleton />
       </AppLayout>
     );
 

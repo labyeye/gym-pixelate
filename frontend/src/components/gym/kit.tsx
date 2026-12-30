@@ -35,6 +35,7 @@ import {
 import { cn } from "@/lib/utils";
 import { AnimatedValue } from "./AnimatedValue";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 /* ------------------------------------------------------------------ label icons */
 
@@ -705,7 +706,7 @@ export function DataTable({
           {loading ? (
             <tr>
               <td colSpan={span} className="text-center py-14">
-                <Loader2 className="w-7 h-7 animate-spin mx-auto text-[#024BAB]" />
+                <ContentSkeleton />
               </td>
             </tr>
           ) : empty ? (

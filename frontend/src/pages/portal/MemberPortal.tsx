@@ -7,7 +7,6 @@ import {
   Dumbbell,
   Home,
   LineChart,
-  Loader2,
   LogOut,
   Megaphone,
   Plus,
@@ -53,6 +52,7 @@ import {
 import { cn } from "@/lib/utils";
 import UpiPay from "@/components/gym/UpiPay";
 import logoLong from "@/assets/images/logo_long.png";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const get = (u: string) => request<any>(`/portal${u}`);
 const post = (u: string, b: any = {}) =>
@@ -256,9 +256,7 @@ export default function MemberPortal() {
 
   if (ov.isLoading)
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-[#024BAB]" />
-      </div>
+      <ContentSkeleton />
     );
   if (ov.error)
     return (

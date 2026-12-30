@@ -39,6 +39,7 @@ import {
   ProfileTabs,
   StatTiles,
 } from "@/components/gym/EssKit";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 // "My Profile": what every staff login (trainer, receptionist, accountant, manager) lands on, laid out like
 // NestHR's employee page: banner + photo + three stat chips, then tabs.
@@ -152,7 +153,7 @@ export default function MyProfilePage() {
   if (q.isLoading)
     return (
       <AppLayout title="My Profile">
-        <p className="text-sm font-bold">Loading…</p>
+        <ContentSkeleton rows={3} />
       </AppLayout>
     );
   if (!d)

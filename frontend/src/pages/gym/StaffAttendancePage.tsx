@@ -39,6 +39,7 @@ import AttendanceProfileFields, {
   profileOf,
   saveProfile,
 } from "@/components/attendance/AttendanceProfileFields";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 // Same layout as NestHR's Attendance page: month picker + action buttons, clickable stat cards, a date strip with P/A counts,
 // a "no record" banner with Mark All Absent, then the table. Pick a day and everyone who has not checked in shows up as
@@ -771,7 +772,9 @@ export default function StaffAttendancePage() {
             </div>
           )}
 
-          {display.length === 0 ? (
+          {sheet.isLoading || visits.isLoading ? (
+            <ContentSkeleton />
+          ) : display.length === 0 ? (
             <div className="border-2 bg-white p-12 flex flex-col items-center justify-center">
               <Clock className="w-12 h-12 text-gray-300 mb-3" />
               <p className="font-bold text-black">No attendance records</p>

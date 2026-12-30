@@ -5,6 +5,7 @@ import { request } from "@/services/api";
 import { fmtDate, inr } from "@/components/gym/kit";
 import UpiPay from "@/components/gym/UpiPay";
 import { payWithCashfree } from "@/lib/cashfree";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 // Public page behind the WhatsApp payment link: no login, the token in the URL is the credential.
 const post = (t: string, p: string) =>
@@ -61,9 +62,7 @@ export default function PayPage() {
 
   if (!d && !err)
     return shell(
-      <div className="flex justify-center py-8">
-        <Loader2 className="w-7 h-7 animate-spin text-[#024BAB]" />
-      </div>,
+      <ContentSkeleton rows={3} />,
     );
   if (!d)
     return shell(

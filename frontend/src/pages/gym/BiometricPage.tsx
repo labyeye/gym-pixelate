@@ -3,7 +3,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
   Fingerprint,
-  Loader2,
   Plus,
   Trash2,
   Wifi,
@@ -15,6 +14,7 @@ import { branchService } from "@/services/branchService";
 import { useConfirm, useNotify } from "@/components/ui/Notification";
 import { cn } from "@/lib/utils";
 import { Btn, SelectInput, TextInput } from "@/components/gym/kit";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 // Biometric setup, organised like NestHR's Biometric page: Locations & Devices, ADMS / ESSL Sync, Activity Logs.
 // A "location" is one of the gym's branches. Devices push punches to us (ZKTeco / eSSL ADMS); we never push to them.
@@ -178,7 +178,7 @@ export default function BiometricPage() {
           </section>
 
           {devices.isLoading ? (
-            <Loader2 className="w-5 h-5 animate-spin" />
+            <ContentSkeleton rows={3} />
           ) : list.length === 0 ? (
             <div className="border-2 bg-white p-12 flex flex-col items-center">
               <Fingerprint className="w-12 h-12 text-gray-300 mb-3" />

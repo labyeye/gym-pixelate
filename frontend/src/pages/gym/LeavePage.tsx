@@ -25,6 +25,7 @@ import {
   TextArea,
   TextInput,
 } from "@/components/gym/kit";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 // Leave Management for trainers and staff, laid out like NestHR's Leave page: apply, balances, filter, approve / reject /
 // edit / cancel with the same prompts. Allowances are yearly and set here by the owner. No payroll deduction.
@@ -232,7 +233,9 @@ export default function LeavePage() {
         </div>
       </div>
 
-      {list.length === 0 ? (
+      {leaves.isLoading ? (
+        <ContentSkeleton className="border-2 bg-white" />
+      ) : list.length === 0 ? (
         <div className="border-2 bg-white p-12 flex flex-col items-center justify-center">
           <Clock className="w-12 h-12 text-gray-300 mb-3" />
           <p className="font-bold text-black">No leave requests</p>

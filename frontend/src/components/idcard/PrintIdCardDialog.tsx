@@ -7,6 +7,7 @@ import { buildQrMap } from "@/lib/idCardQr";
 import { qrValue, type IdCardTemplate, type IdCompany } from "@/lib/idCard";
 import { cn } from "@/lib/utils";
 import type { CardFor } from "@/lib/idCardLibrary";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 /** "Print ID card(s)" for one or more members, using the design saved in Settings → Member ID card. */
 export function PrintIdCardDialog({
@@ -89,9 +90,7 @@ export function PrintIdCardDialog({
 
         <div className="p-5 space-y-4">
           {!setup && !error && (
-            <div className="flex items-center justify-center h-32">
-              <Loader2 className="w-5 h-5 animate-spin" />
-            </div>
+            <ContentSkeleton rows={3} />
           )}
           {error && (
             <p className="text-sm font-bold text-[#EF4444] border-2 border-[#EF4444] bg-[#EF4444]/10 p-3">

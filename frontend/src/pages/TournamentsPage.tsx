@@ -14,6 +14,7 @@ import {
   fmtDate,
   inr,
 } from "@/components/gym/kit";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const EMPTY = {
   title: "",
@@ -38,7 +39,7 @@ export default function TournamentsPage() {
   const { confirm } = useConfirm();
   const [form, setForm] = useState<any>(null);
   const [view, setView] = useState<any>(null);
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["tournaments"],
     queryFn: () => request<any>("/tournaments"),
   });
@@ -103,7 +104,9 @@ export default function TournamentsPage() {
         )}
       </div>
 
-      {rows.length === 0 ? (
+      {isLoading ? (
+        <ContentSkeleton className="border-2 bg-white" />
+      ) : rows.length === 0 ? (
         <div className="border-2 bg-white p-12 flex flex-col items-center">
           <Trophy className="w-12 h-12 text-black/20 mb-3" />
           <p className="font-bold">No tournaments yet</p>

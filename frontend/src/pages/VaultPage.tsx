@@ -24,6 +24,7 @@ import {
   inputCls,
   titleCase,
 } from "@/components/gym/kit";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 
 const API = import.meta.env.VITE_API_URL;
 // the vault is for trainers and staff only
@@ -50,6 +51,7 @@ export default function VaultPage() {
   const [otp, setOtp] = useState("");
   const [sent, setSent] = useState("");
   const [docs, setDocs] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
   const [cat, setCat] = useState("");
   const [title, setTitle] = useState("");
   const [upCat, setUpCat] = useState("other");
@@ -97,6 +99,7 @@ export default function VaultPage() {
       }),
     );
     if (r) setDocs(r.data);
+    setLoading(false);
   };
   useEffect(() => {
     if (pass) load();
@@ -325,7 +328,9 @@ export default function VaultPage() {
         </Btn>
       </div>
 
-      {shown.length === 0 ? (
+      {loading ? (
+        <ContentSkeleton className="border-2 bg-white" />
+      ) : shown.length === 0 ? (
         <div className="border-2 bg-white p-12 flex flex-col items-center">
           <FolderOpen className="w-12 h-12 text-black/20 mb-3" />
           <p className="font-bold">No documents found</p>

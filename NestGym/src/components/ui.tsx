@@ -42,6 +42,7 @@ import { useResponsive } from '../theme/responsive';
 import HeaderIconBtn from './common/HeaderIconBtn';
 import SearchModal from './common/SearchModal';
 import { AlertHost } from './AppAlert';
+import Skeleton from './Skeleton';
 export { showAlert, confirmAsync, AlertHost } from './AppAlert';
 
 // stagger cards that mount together: the n-th card mounted within the same burst waits n * 55ms
@@ -308,9 +309,7 @@ export function RCard({
 }
 
 export const Loader = () => (
-  <View style={{ padding: 40, alignItems: 'center' }}>
-    <ActivityIndicator size="large" color={C.primary} />
-  </View>
+  <Skeleton flat />
 );
 
 export const Empty = ({ text = 'Nothing here yet' }: { text?: string }) => {
