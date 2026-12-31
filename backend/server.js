@@ -86,7 +86,8 @@ app.use(
 
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 200,
+  // The Nesto server asks for many people from one address.
+  max: (req) => (req.path.startsWith("/nesto/") ? 3000 : 200),
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -157,10 +158,15 @@ if (process.env.NODE_ENV === "development") {
 }
 
 // Usage/health metrics for the CRM dashboard (page views, active users, crashes, API success).
-const tele = require("./utils/telemetry")("NESTGYM_SECRET");
+const crmCfg = require("./utils/crmReportConfig");
+const crmReports = require("./utils/crmReports")(crmCfg);
+const tele = require("./utils/telemetry")("NESTGYM_SECRET", crmReports.activity);
 app.use(tele.middleware);
 app.use("/api/telemetry", tele.ingest);
 app.use("/api/crm/metrics", tele.metrics);
+app.use("/api/crm/adoption", tele.guard, crmReports.router);
+app.use("/api/crm/insights", tele.guard, require("./utils/usageInsights")(crmCfg));
+app.use("/api/crm", require("./utils/crmBilling")(crmCfg, tele.guard));
 app.use("/api/crm/invoices", require("./utils/crmInvoices")("NESTGYM_SECRET"));
 app.use(
   "/api/crm/accounts",
@@ -227,6 +233,7 @@ app.use("/api/pay", require("./routes/payRoutes")); // public, token-authenticat
 app.use("/api/payment-links", require("./routes/paymentLinkRoutes"));
 app.use("/api/support", require("./routes/supportRoutes"));
 app.use("/iclock", require("./routes/admsRoutes")); // biometric terminals push here (matched by serial number)
+app.use("/api/nesto", require("./routes/nestoRoutes")); // read-only data for the Nesto assistant; off until NESTO_URL is set
 app.use("/api", require("./routes/gymRoutes"));
 
 app.get("/api/health", (req, res) => {

@@ -6,7 +6,7 @@ import {
   trackNavState,
 } from '../utils/usageTracker';
 import { Image, Text, View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import CustomTabBar from '../components/common/CustomTabBar';
@@ -56,6 +56,7 @@ import WorkoutDietScreen from '../screens/gym/WorkoutDietScreen';
 import PosScreen from '../screens/gym/PosScreen';
 
 initUsageTracker(TRACK_BASE);
+const navRef = createNavigationContainerRef();
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -193,7 +194,11 @@ export default function RootNavigator() {
     );
   }
   return (
-    <NavigationContainer onStateChange={trackNavState}>
+    <NavigationContainer
+      ref={navRef}
+      onReady={() => trackNavState(navRef.getRootState())}
+      onStateChange={trackNavState}
+    >
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {!isAuthenticated ? (
           <>

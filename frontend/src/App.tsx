@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useUsageTracker } from "@/hooks/useUsageTracker";
+import { useNestoReturn } from "@/hooks/useNestoReturn";
 import TermsGate from "@/components/TermsGate";
 import {
   BrowserRouter,
@@ -22,6 +23,7 @@ import { NotificationProvider } from "@/components/ui/Notification";
 import RefundNotice from "@/components/RefundNotice";
 import { AppShellSkeleton } from "@/components/ui/content-skeleton";
 
+const ConnectNestoPage = lazy(() => import("@/pages/ConnectNestoPage"));
 const PayPage = lazy(() => import("./pages/PayPage"));
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
 const MembersPage = lazy(() => import("./pages/MembersPage"));
@@ -117,6 +119,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function AppRoutes() {
   const { isAuthenticated, isLoading, user } = useAuth();
   useUsageTracker();
+  useNestoReturn(isAuthenticated && user?.role !== "member"); // members only have the portal
   const { pathname } = useLocation();
 
   // public WhatsApp payment link: works signed out, signed in, even while the session is still loading
@@ -438,6 +441,7 @@ function AppRoutes() {
         path="/billing"
         element={<Navigate to="/subscription" replace />}
       />
+      <Route path="/connect-nesto" element={<ConnectNestoPage />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );
